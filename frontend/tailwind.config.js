@@ -5,6 +5,13 @@ export default {
     extend: {
       colors: {
         primary: { DEFAULT: '#3730A3', light: '#6366F1', dark: '#2D2680', 50: '#F0F0FF', 100: '#E0E0FF' },
+        app: {
+          ink: '#17243A',
+          canvas: '#FAF5E9',
+          paper: '#FFFEFA',
+          blue: { DEFAULT: '#356F96', dark: '#285573', light: '#7FAAC5' },
+          gold: '#F4CE4F',
+        },
         success: '#16A34A',
         warning: '#D97706',
         danger: '#DC2626',
@@ -16,7 +23,7 @@ export default {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
-        display: ['Archivo', 'system-ui', 'sans-serif'],
+        display: ['Bahnschrift', 'Arial Narrow', 'system-ui', 'sans-serif'],
         mono: ['IBM Plex Mono', 'ui-monospace', 'monospace'],
       },
       borderRadius: {
@@ -32,6 +39,9 @@ export default {
         md: '0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05)',
         lg: '0 10px 15px -3px rgba(15, 23, 42, 0.10), 0 4px 8px -4px rgba(15, 23, 42, 0.05)',
         xl: '0 20px 25px -5px rgba(15, 23, 42, 0.10), 0 8px 10px -6px rgba(15, 23, 42, 0.05)',
+        card: '3px 3px 0 rgba(23, 36, 58, 0.14)',
+        button: '3px 3px 0 #17243A',
+        nav: '3px 3px 0 rgba(0, 0, 0, 0.28)',
       },
       keyframes: {
         'fade-in': {

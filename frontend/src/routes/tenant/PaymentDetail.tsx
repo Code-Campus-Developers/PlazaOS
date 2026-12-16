@@ -47,8 +47,8 @@ export function PaymentDetail() {
         Back to payments
       </Link>
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Text variant="h1">Payment details</Text>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b-2 border-app-ink/15 pb-5">
+        <Text variant="h1" className="border-l-4 border-app-gold pl-4">Payment details</Text>
         {paymentQuery.data ? (
           <StatusBadge
             variant={statusVariant[paymentQuery.data.status]}

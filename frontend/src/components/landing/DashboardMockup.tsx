@@ -25,8 +25,8 @@ const SIDEBAR_ITEMS = [
 
 export function DashboardMockup() {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+    <div className="overflow-hidden rounded-lg border-2 border-app-ink bg-app-paper shadow-button">
+      <div className="flex items-center justify-between border-b-2 border-app-ink bg-app-paper px-4 py-3">
         <div className="flex items-center gap-2">
           <img src="/PlazaOS%20logo.png" alt="PlazaOS" className="h-8 w-auto" />
         </div>
@@ -37,11 +37,13 @@ export function DashboardMockup() {
       </div>
 
       <div className="flex">
-        <aside className="hidden md:flex w-44 flex-col border-r border-slate-200 p-3">
+        <aside className="hidden w-44 flex-col border-r-2 border-app-ink bg-app-ink p-3 md:flex">
           {SIDEBAR_ITEMS.map((item) => (
             <div
               key={item}
-              className="flex items-center rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
+              className={`flex items-center rounded-md px-3 py-2 text-sm ${
+                item === 'Dashboard' ? 'bg-app-gold font-semibold text-app-ink' : 'text-white/70 hover:bg-white/10 hover:text-white'
+              }`}
             >
               {item}
             </div>
@@ -51,36 +53,36 @@ export function DashboardMockup() {
         <div className="flex-1 p-4">
           <div className="mb-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
             {STATS.map((stat) => (
-              <div key={stat.label} className="rounded-lg border border-slate-200 p-3">
-                <div className="text-xs text-slate-500">{stat.label}</div>
-                <div className="mt-1 text-lg font-semibold text-slate-900">{stat.value}</div>
-                <div className="mt-1 text-xs text-success">{stat.change}</div>
+              <div key={stat.label} className="rounded-md border-2 border-app-ink bg-app-paper p-3 shadow-card">
+                <div className="text-xs font-medium text-app-ink/65">{stat.label}</div>
+                <div className="mt-1 font-display text-lg font-bold text-app-ink">{stat.value}</div>
+                <div className="mt-1 text-xs font-semibold text-success">{stat.change}</div>
               </div>
             ))}
           </div>
 
-          <div className="rounded-lg border border-slate-200 overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200">
-              <div className="text-sm font-semibold text-slate-900">Recent Payments</div>
+          <div className="overflow-hidden rounded-md border-2 border-app-ink bg-app-paper">
+            <div className="border-b-2 border-app-ink bg-app-gold/30 px-4 py-3">
+              <div className="font-display text-sm font-bold text-app-ink">Recent Payments</div>
             </div>
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50">
+              <thead className="bg-app-canvas">
                 <tr>
-                  <th className="px-4 py-2 text-xs font-medium text-slate-500">Tenant</th>
-                  <th className="px-4 py-2 text-xs font-medium text-slate-500">Unit</th>
-                  <th className="px-4 py-2 text-xs font-medium text-slate-500">Status</th>
-                  <th className="px-4 py-2 text-right text-xs font-medium text-slate-500">Amount</th>
+                  <th className="px-4 py-2 text-xs font-bold uppercase tracking-wide text-app-ink/70">Tenant</th>
+                  <th className="px-4 py-2 text-xs font-bold uppercase tracking-wide text-app-ink/70">Unit</th>
+                  <th className="px-4 py-2 text-xs font-bold uppercase tracking-wide text-app-ink/70">Status</th>
+                  <th className="px-4 py-2 text-right text-xs font-bold uppercase tracking-wide text-app-ink/70">Amount</th>
                 </tr>
               </thead>
               <tbody>
                 {PAYMENTS.map((row) => (
-                  <tr key={row.tenant} className="border-t border-slate-100">
-                    <td className="px-4 py-2.5 text-slate-900">{row.tenant}</td>
-                    <td className="px-4 py-2.5 text-slate-600">{row.unit}</td>
+                  <tr key={row.tenant} className="border-t border-app-ink/10">
+                    <td className="px-4 py-2.5 text-app-ink">{row.tenant}</td>
+                    <td className="px-4 py-2.5 text-app-ink/70">{row.unit}</td>
                     <td className="px-4 py-2.5">
                       <StatusBadge variant={row.status} label={row.status.charAt(0).toUpperCase() + row.status.slice(1)} />
                     </td>
-                    <td className="px-4 py-2.5 text-right text-slate-900">{row.amount}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-app-ink">{row.amount}</td>
                   </tr>
                 ))}
               </tbody>

@@ -37,8 +37,8 @@ export function Calendar() {
   const { data, isLoading, isError, refetch } = useCalendar()
 
   return (
-    <div>
-      <Text variant="h1" className="mb-4">
+    <div className="mx-auto w-full max-w-7xl">
+      <Text variant="h1" className="mb-6 border-b-2 border-app-ink/15 pb-5">
         Calendar
       </Text>
       <Card>

@@ -9,8 +9,8 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, action }: PageHeaderProps) {
   return (
-    <div className="mb-6 flex items-start justify-between gap-4">
-      <div>
+    <div className="mb-7 flex flex-col gap-4 border-b-2 border-app-ink/15 pb-5 sm:flex-row sm:items-end sm:justify-between">
+      <div className="border-l-4 border-app-gold pl-4">
         <Text variant="h1">{title}</Text>
         {description ? (
           <Text variant="body" className="mt-1 text-slate-500">
@@ -18,7 +18,7 @@ export function PageHeader({ title, description, action }: PageHeaderProps) {
           </Text>
         ) : null}
       </div>
-      {action}
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   )
 }

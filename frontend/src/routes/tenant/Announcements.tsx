@@ -20,10 +20,12 @@ export function Announcements() {
   const hasMore = page * DEFAULT_PAGE_SIZE < total
 
   return (
-    <div>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Text variant="h1">Announcements</Text>
-        <Input label="Search announcements" value={query} onChange={(e) => setQuery(e.target.value)} />
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="mb-6 flex flex-col gap-4 border-b-2 border-app-ink/15 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <Text variant="h1" className="border-l-4 border-app-gold pl-4">Announcements</Text>
+        <div className="w-full sm:max-w-sm">
+          <Input label="Search announcements" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
       </div>
       <Card>
         {isLoading ? (
@@ -40,7 +42,7 @@ export function Announcements() {
         ) : (
           <div className="space-y-4">
             {filtered.map((a) => (
-              <div key={a.id} className="rounded p-3 border">
+              <div key={a.id} className="rounded-md border-2 border-app-ink/15 bg-app-canvas p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <Text variant="h3">{a.title}</Text>

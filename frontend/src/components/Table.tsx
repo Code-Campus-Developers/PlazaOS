@@ -56,16 +56,16 @@ export function Table<T>({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200">
+    <div className="overflow-x-auto rounded-lg border-2 border-app-ink bg-app-paper">
       <table className="w-full text-left text-[15px]">
-        <thead className="bg-slate-50">
+        <thead className="bg-app-gold/25">
           <tr>
             {columns.map((column) => (
               <th
                 key={column.key}
                 scope="col"
                 onClick={() => handleSort(column)}
-                className={`px-4 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 ${
+                className={`px-4 py-3 text-xs font-bold uppercase tracking-wide text-app-ink ${
                   column.sortable ? 'cursor-pointer select-none' : ''
                 } ${column.className ?? ''}`}
               >
@@ -75,12 +75,12 @@ export function Table<T>({
                     <span className="flex flex-col">
                       {sortKey === column.key ? (
                         sortDirection === 'asc' ? (
-                          <ArrowUp size={12} className="text-primary" />
+                          <ArrowUp size={12} className="text-app-blue" />
                         ) : (
-                          <ArrowDown size={12} className="text-primary" />
+                          <ArrowDown size={12} className="text-app-blue" />
                         )
                       ) : (
-                        <span className="h-3 w-3 text-slate-300">
+                        <span className="h-3 w-3 text-app-ink/35">
                           <ArrowUp size={12} />
                         </span>
                       )}
@@ -102,13 +102,13 @@ export function Table<T>({
             sortedData.map((row) => (
               <tr
                 key={getRowKey(row)}
-                className={`border-t border-slate-100 transition-colors duration-150 ${
-                  onRowClick ? 'cursor-pointer hover:bg-slate-50' : ''
+                className={`border-t border-app-ink/10 transition-colors duration-150 ${
+                  onRowClick ? 'cursor-pointer hover:bg-app-blue/5' : ''
                 }`}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
                 {columns.map((column) => (
-                  <td key={column.key} className={`px-4 py-3 text-slate-900 ${column.className ?? ''}`}>
+                  <td key={column.key} className={`px-4 py-3 text-app-ink ${column.className ?? ''}`}>
                     {column.render ? column.render(row) : String(getCellValue(row, column.key) ?? '')}
                   </td>
                 ))}

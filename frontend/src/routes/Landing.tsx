@@ -104,32 +104,36 @@ const BENEFITS = [
 
 export function Landing() {
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-app-canvas text-app-ink">
       <Navbar />
 
       <main>
-        <section className="relative overflow-hidden bg-slate-50/50">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-16 lg:py-24">
-            <div className="grid lg:grid-cols-2 gap-12 lg:gap-8 items-center">
+        <section className="relative overflow-hidden border-b-2 border-app-ink bg-app-canvas">
+          <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+            <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-8">
               <div className="max-w-2xl">
-                <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-slate-900 tracking-tight">
-                  Manage Your Plaza. Smarter.
+                <h1 className="font-display text-5xl font-bold uppercase leading-[0.94] tracking-tight text-app-ink sm:text-6xl lg:text-7xl xl:text-8xl">
+                  Manage Your Plaza.
+                  <br />
+                  <span className="mt-2 inline-block border-2 border-app-ink bg-app-gold px-2 py-1 shadow-button">
+                    Smarter.
+                  </span>
                 </h1>
-                <p className="mt-6 text-lg text-slate-600 leading-relaxed">
+                <p className="mt-7 max-w-xl text-lg leading-relaxed text-app-ink/75 sm:text-xl">
                   PlazaOS brings tenants, payments, maintenance, operations, and insights together in one powerful platform built for modern plaza management.
                 </p>
-                <div className="mt-8 flex flex-col sm:flex-row gap-3">
-                  <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-button bg-primary px-6 text-[15px] font-semibold text-white hover:bg-primary-light transition-colors">
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <Link to="/login" className="inline-flex min-h-[48px] items-center justify-center rounded-md border-2 border-app-ink bg-app-blue px-6 text-[15px] font-semibold text-white shadow-button transition-all hover:bg-app-blue-dark hover:shadow-none">
                     Get Started
                   </Link>
-                  <a href="#how-it-works" className="inline-flex min-h-[44px] items-center justify-center rounded-button border border-slate-200 bg-white px-6 text-[15px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                  <a href="#how-it-works" className="inline-flex min-h-[48px] items-center justify-center rounded-md border-2 border-app-ink bg-app-paper px-6 text-[15px] font-semibold text-app-ink shadow-card transition-colors hover:bg-app-gold">
                     See How It Works
                   </a>
                 </div>
               </div>
-              <div className="relative lg:pl-8">
+              <div className="relative mx-auto w-full max-w-2xl lg:pl-6">
+                <div className="absolute -bottom-3 -right-3 h-full w-full border-2 border-app-ink bg-app-gold" />
                 <div className="relative">
-                  <div className="absolute -inset-4 bg-primary/5 rounded-3xl blur-2xl" />
                   <DashboardMockup />
                 </div>
               </div>
@@ -137,60 +141,60 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="border-y border-slate-200 bg-white">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
+        <section className="border-b-2 border-app-ink bg-app-gold">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto">
-              <h2 className="text-2xl sm:text-3xl font-bold text-slate-900">Everything you need to run a modern plaza</h2>
-              <p className="mt-4 text-base text-slate-600">
+              <h2 className="font-display text-2xl font-bold uppercase leading-tight text-app-ink sm:text-3xl">Everything you need to run a modern plaza</h2>
+              <p className="mt-4 text-base text-app-ink/75">
                 PlazaOS centralizes day-to-day property operations into one system, so you can focus on growing your business instead of juggling tools.
               </p>
             </div>
           </div>
         </section>
 
-        <section id="features" className="scroll-mt-16 py-20 lg:py-24 bg-white">
+        <section id="features" className="scroll-mt-16 bg-app-canvas py-20 lg:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-16">
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">Everything in one place.</h2>
-              <p className="mt-4 text-lg text-slate-600">
+              <h2 className="font-display text-3xl font-bold uppercase text-app-ink sm:text-4xl">Everything in one place.</h2>
+              <p className="mt-4 text-lg text-app-ink/70">
                 A complete toolkit for plaza management, from tenant onboarding to financial reporting.
               </p>
             </div>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map((feature) => (
                 <div
                   key={feature.title}
-                  className="group rounded-card border border-slate-200 bg-white p-6 hover:border-primary/30 hover:shadow-lg transition-all duration-200"
+                  className="group rounded-lg border-2 border-app-ink bg-app-paper p-6 shadow-card transition-all duration-200 hover:-translate-y-1 hover:bg-white hover:shadow-button"
                 >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white transition-colors">
+                  <div className="flex h-12 w-12 items-center justify-center border-2 border-app-ink bg-app-gold text-app-ink transition-colors group-hover:bg-app-blue group-hover:text-white">
                     {feature.icon}
                   </div>
-                  <h3 className="mt-4 text-lg font-semibold text-slate-900">{feature.title}</h3>
-                  <p className="mt-2 text-sm text-slate-600 leading-relaxed">{feature.description}</p>
+                  <h3 className="mt-5 font-display text-lg font-bold text-app-ink">{feature.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-app-ink/70">{feature.description}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="how-it-works" className="scroll-mt-16 py-20 lg:py-24 bg-slate-50/50">
+        <section id="how-it-works" className="scroll-mt-16 border-y-2 border-app-ink bg-app-blue py-20 text-white lg:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-16">
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">How it works</h2>
-              <p className="mt-4 text-lg text-slate-600">
+              <h2 className="font-display text-3xl font-bold uppercase text-white sm:text-4xl">How it works</h2>
+              <p className="mt-4 text-lg text-white/75">
                 Get up and running in minutes, not months.
               </p>
             </div>
-            <div className="grid md:grid-cols-3 gap-8 relative">
-              <div className="hidden md:block absolute top-16 left-[16%] right-[16%] h-0.5 bg-slate-200" />
+            <div className="relative grid gap-8 md:grid-cols-3">
+              <div className="absolute left-[16%] right-[16%] top-8 hidden h-0.5 bg-white/35 md:block" />
               {STEPS.map((step) => (
                 <div key={step.number} className="relative">
                   <div className="flex flex-col items-center text-center">
-                    <div className="relative z-10 flex h-16 w-16 items-center justify-center rounded-full bg-white border-2 border-primary text-primary text-xl font-bold shadow-sm">
+                    <div className="relative z-10 flex h-16 w-16 items-center justify-center border-2 border-app-ink bg-app-gold font-display text-xl font-bold text-app-ink shadow-button">
                       {step.number}
                     </div>
-                    <h3 className="mt-6 text-lg font-semibold text-slate-900">{step.title}</h3>
-                    <p className="mt-2 text-sm text-slate-600 leading-relaxed max-w-xs">{step.description}</p>
+                    <h3 className="mt-6 font-display text-lg font-bold text-white">{step.title}</h3>
+                    <p className="mt-2 max-w-xs text-sm leading-relaxed text-white/75">{step.description}</p>
                   </div>
                 </div>
               ))}
@@ -198,55 +202,55 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="solutions" className="scroll-mt-16 py-20 lg:py-24 bg-white">
+        <section id="solutions" className="scroll-mt-16 bg-app-canvas py-20 lg:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-16">
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">Your entire plaza at a glance.</h2>
-              <p className="mt-4 text-lg text-slate-600">
+              <h2 className="font-display text-3xl font-bold uppercase text-app-ink sm:text-4xl">Your entire plaza at a glance.</h2>
+              <p className="mt-4 text-lg text-app-ink/70">
                 Get a complete view of your property performance, tenant activity, and operational metrics — all in one place.
               </p>
             </div>
-            <div className="relative">
-              <div className="absolute -inset-4 bg-primary/5 rounded-3xl blur-2xl" />
+            <div className="relative mx-auto max-w-6xl">
+              <div className="absolute -bottom-3 -right-3 h-full w-full border-2 border-app-ink bg-app-gold" />
               <DashboardMockup />
             </div>
           </div>
         </section>
 
-        <section className="py-20 lg:py-24 bg-slate-50/50">
+        <section className="border-y-2 border-app-ink bg-app-paper py-20 lg:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-16">
-              <h2 className="text-3xl sm:text-4xl font-bold text-slate-900">Built for performance</h2>
-              <p className="mt-4 text-lg text-slate-600">
+              <h2 className="font-display text-3xl font-bold uppercase text-app-ink sm:text-4xl">Built for performance</h2>
+              <p className="mt-4 text-lg text-app-ink/70">
                 Everything you need to run a more efficient, profitable plaza operation.
               </p>
             </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {BENEFITS.map((benefit) => (
-                <div key={benefit} className="flex items-start gap-3 rounded-card border border-slate-200 bg-white p-5">
-                  <div className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
+                <div key={benefit} className="flex items-start gap-3 rounded-lg border-2 border-app-ink bg-app-canvas p-5 shadow-card">
+                  <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 border-app-ink bg-app-gold text-app-ink">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
                   </div>
-                  <span className="text-sm font-medium text-slate-900">{benefit}</span>
+                  <span className="text-sm font-semibold text-app-ink">{benefit}</span>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="get-started" className="scroll-mt-16 py-20 lg:py-24 bg-primary">
+        <section id="get-started" className="scroll-mt-16 border-t-2 border-app-ink bg-app-ink py-20 text-white lg:py-24">
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 text-center">
-            <h2 className="text-3xl sm:text-4xl font-bold text-white">Run your plaza with confidence.</h2>
-            <p className="mt-4 text-lg text-primary-light/80">
+            <h2 className="font-display text-3xl font-bold uppercase text-white sm:text-4xl">Run your plaza with confidence.</h2>
+            <p className="mt-4 text-lg text-white/70">
               Bring your operations, tenants, payments, and insights together with PlazaOS.
             </p>
-            <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-              <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-button bg-white px-6 text-[15px] font-semibold text-primary hover:bg-slate-100 transition-colors">
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link to="/login" className="inline-flex min-h-[48px] items-center justify-center rounded-md border-2 border-app-ink bg-app-gold px-6 text-[15px] font-semibold text-app-ink shadow-button transition-all hover:bg-white hover:shadow-none">
                 Get Started
               </Link>
-              <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-button border border-white/30 px-6 text-[15px] font-semibold text-white hover:bg-white/10 transition-colors">
+              <Link to="/login" className="inline-flex min-h-[48px] items-center justify-center rounded-md border-2 border-white/50 px-6 text-[15px] font-semibold text-white transition-colors hover:bg-white/10">
                 Log In
               </Link>
             </div>

@@ -8,7 +8,7 @@ interface AuthShellProps {
 
 export function AuthShell({ plateLabel, plateVariant = 'default', children }: AuthShellProps) {
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-slate-50 p-6">
+    <div className="relative flex min-h-screen items-center justify-center bg-app-canvas p-6">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-[0.3]"
@@ -23,14 +23,14 @@ export function AuthShell({ plateLabel, plateVariant = 'default', children }: Au
         <div
           className={`flex items-center justify-center rounded-t-xl px-4 py-2 font-mono text-[11px] tracking-[0.18em] transition-colors duration-300 ${
             plateVariant === 'success'
-              ? 'bg-primary text-white'
-              : 'bg-slate-900 text-white/70'
+              ? 'border-2 border-app-ink bg-app-gold text-app-ink'
+              : 'border-2 border-app-ink bg-app-ink text-white/70'
           }`}
         >
           {plateLabel}
         </div>
 
-        <div className="rounded-b-xl border border-t-0 border-slate-200 bg-white p-8 shadow-lg shadow-slate-200/60">
+        <div className="rounded-b-lg border-2 border-t-0 border-app-ink bg-app-paper p-8 shadow-card">
           {children}
         </div>
       </div>

@@ -23,24 +23,24 @@ const LEGAL_LINKS = [
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-slate-900 text-slate-300">
+    <footer className="border-t-2 border-app-ink bg-app-ink text-white/75">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-8">
           <div className="col-span-2 md:col-span-1">
             <Link to="/" className="flex items-center gap-2 text-white">
               <img src="/PlazaOS%20logo.png" alt="PlazaOS" className="h-6 w-auto" />
             </Link>
-            <Text variant="bodySmall" className="mt-3 text-slate-400">
+            <Text variant="bodySmall" className="mt-3 text-white/60">
               Modern management for modern plazas.
             </Text>
           </div>
 
           <div>
-            <Text variant="h3" className="text-white">Product</Text>
+            <Text variant="h3" className="text-app-gold">Product</Text>
             <ul className="mt-3 space-y-2">
               {PRODUCT_LINKS.map((link) => (
                 <li key={link.label}>
-                  <a href={link.href} className="text-sm text-slate-400 hover:text-white transition-colors">
+                  <a href={link.href} className="text-sm text-white/65 transition-colors hover:text-app-gold">
                     {link.label}
                   </a>
                 </li>
@@ -49,11 +49,11 @@ export function Footer() {
           </div>
 
           <div>
-            <Text variant="h3" className="text-white">Company</Text>
+            <Text variant="h3" className="text-app-gold">Company</Text>
             <ul className="mt-3 space-y-2">
               {COMPANY_LINKS.map((link) => (
                 <li key={link.label}>
-                  <a href={link.href} className="text-sm text-slate-400 hover:text-white transition-colors">
+                  <a href={link.href} className="text-sm text-white/65 transition-colors hover:text-app-gold">
                     {link.label}
                   </a>
                 </li>
@@ -62,11 +62,11 @@ export function Footer() {
           </div>
 
           <div>
-            <Text variant="h3" className="text-white">Resources</Text>
+            <Text variant="h3" className="text-app-gold">Resources</Text>
             <ul className="mt-3 space-y-2">
               {RESOURCES_LINKS.map((link) => (
                 <li key={link.label}>
-                  <a href={link.href} className="text-sm text-slate-400 hover:text-white transition-colors">
+                  <a href={link.href} className="text-sm text-white/65 transition-colors hover:text-app-gold">
                     {link.label}
                   </a>
                 </li>
@@ -75,11 +75,11 @@ export function Footer() {
           </div>
 
           <div>
-            <Text variant="h3" className="text-white">Legal</Text>
+            <Text variant="h3" className="text-app-gold">Legal</Text>
             <ul className="mt-3 space-y-2">
               {LEGAL_LINKS.map((link) => (
                 <li key={link.label}>
-                  <a href={link.href} className="text-sm text-slate-400 hover:text-white transition-colors">
+                  <a href={link.href} className="text-sm text-white/65 transition-colors hover:text-app-gold">
                     {link.label}
                   </a>
                 </li>
@@ -88,8 +88,8 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 border-t border-slate-800 pt-8">
-          <Text variant="bodySmall" className="text-slate-500">
+        <div className="mt-12 border-t border-white/15 pt-8">
+          <Text variant="bodySmall" className="text-white/50">
             PlazaOS. All rights reserved.
           </Text>
         </div>

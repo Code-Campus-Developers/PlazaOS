@@ -60,8 +60,8 @@ export function MaintenanceDetail() {
         </Card>
       ) : requestQuery.data ? (
         <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <Text variant="h1">{requestQuery.data.title}</Text>
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b-2 border-app-ink/15 pb-5">
+            <Text variant="h1" className="border-l-4 border-app-gold pl-4">{requestQuery.data.title}</Text>
             <StatusBadge
               variant={statusVariant[requestQuery.data.status]}
               label={statusLabel[requestQuery.data.status]}
@@ -101,7 +101,7 @@ export function MaintenanceDetail() {
                       <img
                         src={image}
                         alt={`Photo ${index + 1} for ${requestQuery.data.title}`}
-                        className="h-32 w-32 rounded-card border border-slate-200 object-cover"
+                        className="h-32 w-32 rounded-md border-2 border-app-ink/20 object-cover"
                       />
                     </a>
                   ))}

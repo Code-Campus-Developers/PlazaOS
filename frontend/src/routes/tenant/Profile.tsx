@@ -56,12 +56,12 @@ export function Profile() {
   }
 
   return (
-    <div className="px-4 sm:px-6">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Text variant="h1">Profile</Text>
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="mb-6 flex border-b-2 border-app-ink/15 pb-5">
+        <Text variant="h1" className="border-l-4 border-app-gold pl-4">Profile</Text>
       </div>
 
-      <Card>
+      <Card className="max-w-4xl">
         {isLoading ? (
           <Text variant="body">Loading your profile…</Text>
         ) : isError ? (
@@ -91,7 +91,7 @@ export function Profile() {
               </Button>
             </div>
             </form>
-            <div className="mt-8 border-t border-slate-200 pt-6">
+            <div className="mt-8 border-t-2 border-app-ink/15 pt-6">
             <Text variant="h3">Change password</Text>
             <Text variant="bodySmall" className="mt-1 text-slate-500">Use at least {MIN_PASSWORD_LENGTH} characters.</Text>
             <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="mt-4 flex flex-col gap-4">

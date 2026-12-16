@@ -18,9 +18,9 @@ export function Notifications() {
   const grouped = useMemo(() => groupByDate(data ?? []), [data])
 
   return (
-    <div>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Text variant="h1">Notifications</Text>
+    <div className="mx-auto w-full max-w-7xl">
+      <div className="mb-6 flex flex-col gap-4 border-b-2 border-app-ink/15 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <Text variant="h1" className="border-l-4 border-app-gold pl-4">Notifications</Text>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={() => markAll.mutate()} disabled={markAll.isPending || (data?.every((notification) => notification.read) ?? true)}>
             {markAll.isPending ? 'Marking…' : 'Mark all read'}
@@ -47,7 +47,7 @@ export function Notifications() {
                   <Text variant="caption">{date}</Text>
                   <div className="mt-2 space-y-2">
                     {items.map((n) => (
-                      <div key={n.id} className={`flex flex-col gap-2 rounded border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between ${n.read ? 'opacity-60' : ''}`}>
+                      <div key={n.id} className={`flex flex-col gap-2 rounded-md border-2 border-app-ink/15 bg-app-canvas p-4 sm:flex-row sm:items-center sm:justify-between ${n.read ? 'opacity-60' : ''}`}>
                         <div className="min-w-0">
                           <Text variant="body" className="truncate">{n.title}</Text>
                           <Text variant="bodySmall" className="text-slate-500">{n.type}</Text>

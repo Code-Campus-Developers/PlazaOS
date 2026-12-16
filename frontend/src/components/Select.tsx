@@ -18,13 +18,13 @@ export function Select({ label, options, helperText, className = '', id, ...prop
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={selectId} className="text-[13px] font-medium text-slate-900">
+      <label htmlFor={selectId} className="text-[13px] font-semibold text-app-ink">
         {label}
       </label>
       <select
         id={selectId}
         aria-describedby={describedBy}
-        className={`min-h-[44px] rounded-button border border-slate-200 bg-white px-3 text-[15px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary-light ${className}`}
+        className={`min-h-[44px] w-full rounded-md border-2 border-app-ink/25 bg-app-paper px-3 text-[15px] text-app-ink focus:outline-none focus:ring-2 focus:ring-app-blue-light ${className}`}
         {...props}
       >
         {options.map((option) => (

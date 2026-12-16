@@ -69,22 +69,27 @@ function SidebarContent({ navItems, role, userName, onLogout, onNavigate, onClos
     .toUpperCase()
 
   return (
-    <div className="flex h-full w-64 flex-col border-r border-slate-200 bg-white">
-      <div className="flex items-center justify-between px-5 py-4">
-        <span className="text-lg font-bold tracking-tight text-primary">Plaza OS</span>
+    <div className="flex h-full w-72 flex-col border-r-2 border-app-ink bg-app-ink">
+      <div className="flex items-center justify-between px-5 py-5">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center border-2 border-app-ink bg-app-gold text-app-ink shadow-nav">
+            <Building2 aria-hidden="true" size={21} strokeWidth={2.5} />
+          </span>
+          <span className="font-display text-lg font-bold tracking-wide text-white">Plaza OS</span>
+        </div>
         {onClose && (
           <button
             type="button"
             onClick={onClose}
             aria-label="Close navigation"
-            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-light md:hidden"
+            className="flex h-9 w-9 items-center justify-center border border-white/20 text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-gold md:hidden"
           >
             <X aria-hidden="true" size={18} />
           </button>
         )}
       </div>
 
-      <nav className="flex flex-1 flex-col gap-0.5 px-3">
+      <nav className="flex flex-1 flex-col gap-1.5 px-3 py-3">
         {navItems.map((item) => {
           const Icon = item.icon
           return (
@@ -94,16 +99,16 @@ function SidebarContent({ navItems, role, userName, onLogout, onNavigate, onClos
               end={item.end}
               onClick={onNavigate}
               className={({ isActive }) =>
-                `flex min-h-[44px] items-center gap-3 rounded-md px-3 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-light focus-visible:ring-offset-2 ${
+                `flex min-h-[48px] items-center gap-3 rounded-md border-2 px-3 text-[15px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-gold focus-visible:ring-offset-2 focus-visible:ring-offset-app-ink ${
                   isActive
-                    ? 'bg-primary text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100'
+                    ? 'border-app-ink bg-app-gold text-app-ink shadow-nav'
+                    : 'border-transparent text-white/70 hover:bg-white/10 hover:text-white'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <Icon aria-hidden="true" size={18} className={isActive ? 'text-white' : 'text-slate-500'} />
+                  <Icon aria-hidden="true" size={18} className={isActive ? 'text-app-ink' : 'text-white/60'} />
                   <span className={isActive ? 'font-semibold' : 'font-medium'}>{item.label}</span>
                 </>
               )}
@@ -112,20 +117,20 @@ function SidebarContent({ navItems, role, userName, onLogout, onNavigate, onClos
         })}
       </nav>
 
-      <div className="border-t border-slate-100 p-3">
+      <div className="border-t border-white/15 p-3">
         <div className="flex items-center gap-3 rounded-md px-2 py-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+          <div className="flex h-10 w-10 items-center justify-center border-2 border-app-ink bg-app-gold text-xs font-bold text-app-ink">
             {initials}
           </div>
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-medium text-slate-900">{userName}</p>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">{role}</p>
+            <p className="truncate text-[15px] font-semibold text-white">{userName}</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-app-gold">{role}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onLogout}
-          className="mt-1 flex w-full items-center gap-2 rounded-md px-2 py-2 text-[14px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-light"
+          className="mt-1 flex min-h-[44px] w-full items-center gap-2 rounded-md px-2 py-2 text-[14px] font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-gold"
         >
           <LogOut aria-hidden="true" size={16} />
           Log out
@@ -151,7 +156,7 @@ export function Layout() {
   }, [isMobileNavOpen])
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-app-canvas text-app-ink">
       <div className="hidden md:block">
         <SidebarContent navItems={navItems} role={role} userName={user?.name} onLogout={logout} />
       </div>
@@ -160,10 +165,10 @@ export function Layout() {
         <div className="fixed inset-0 z-40 md:hidden">
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+            className="absolute inset-0 bg-app-ink/60 backdrop-blur-sm"
             onClick={() => setIsMobileNavOpen(false)}
           />
-          <div className="absolute inset-y-0 left-0 w-64">
+          <div className="absolute inset-y-0 left-0 w-72">
             <SidebarContent
               navItems={navItems}
               role={role}
@@ -177,18 +182,18 @@ export function Layout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex min-h-[44px] items-center border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+        <div className="flex min-h-[64px] items-center border-b-2 border-app-ink bg-app-ink px-4 py-3 md:hidden">
           <button
             type="button"
             onClick={() => setIsMobileNavOpen(true)}
             aria-label="Open navigation"
-            className="flex h-9 w-9 items-center justify-center rounded-md text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-light"
+            className="flex h-10 w-10 items-center justify-center border-2 border-app-ink bg-app-gold text-app-ink hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-gold"
           >
             <Menu aria-hidden="true" size={20} />
           </button>
-          <span className="ml-3 text-lg font-bold tracking-tight text-primary">Plaza OS</span>
+          <span className="ml-3 font-display text-lg font-bold tracking-wide text-white">Plaza OS</span>
         </div>
-        <main className="min-w-0 flex-1 p-6">
+        <main className="min-w-0 flex-1 bg-app-canvas p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

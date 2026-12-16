@@ -7,7 +7,7 @@ interface BackLinkProps {
 
 export function BackLink({ to, label }: BackLinkProps) {
   return (
-    <Link to={to} className="mb-4 inline-flex min-h-[44px] items-center text-[15px] font-medium text-primary hover:text-primary-light">
+    <Link to={to} className="mb-4 inline-flex min-h-[44px] items-center text-[15px] font-semibold text-primary hover:text-primary-light">
       ← {label}
     </Link>
   )

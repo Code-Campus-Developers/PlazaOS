@@ -62,8 +62,8 @@ export function TenantHome() {
 
   return (
     <div className="page-container">
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      <div className="mb-7 flex flex-col gap-4 border-b-2 border-app-ink/15 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="border-l-4 border-app-gold pl-4">
           <Text variant="h1">Welcome back, {profile?.name ?? 'Tenant'}</Text>
           <Text variant="body" className="mt-1 text-slate-500">
             {profile?.unit} · Lease: {profile?.leaseStart ?? '—'} to {profile?.leaseEnd ?? '—'}

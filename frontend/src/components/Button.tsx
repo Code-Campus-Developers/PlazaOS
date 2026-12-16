@@ -12,7 +12,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const baseClasses =
-  'inline-flex items-center justify-center gap-2 rounded-md font-semibold text-[15px] leading-none transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-light focus-visible:ring-offset-2'
+  'inline-flex items-center justify-center gap-2 rounded-md border-2 border-transparent font-semibold text-[15px] leading-none transition-all duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-blue-light focus-visible:ring-offset-2'
 
 const sizeClasses: Record<'sm' | 'md' | 'lg', string> = {
   sm: 'min-h-[36px] px-3 text-[13px]',
@@ -21,10 +21,10 @@ const sizeClasses: Record<'sm' | 'md' | 'lg', string> = {
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-white shadow-sm hover:bg-primary-dark hover:shadow-md active:scale-[0.98]',
-  secondary: 'border border-slate-200 bg-white text-slate-900 hover:bg-slate-50 hover:border-slate-300 active:scale-[0.98]',
-  ghost: 'bg-transparent text-slate-700 hover:bg-slate-100 active:scale-[0.98]',
-  destructive: 'border border-danger/20 bg-white text-danger hover:bg-danger/5 active:scale-[0.98]',
+  primary: 'border-app-ink bg-app-blue text-white shadow-button hover:bg-app-blue-dark hover:shadow-none active:translate-x-[2px] active:translate-y-[2px]',
+  secondary: 'border-app-ink bg-app-paper text-app-ink shadow-card hover:bg-app-gold active:translate-x-[2px] active:translate-y-[2px] active:shadow-none',
+  ghost: 'text-app-ink hover:bg-app-blue/10 active:scale-[0.98]',
+  destructive: 'border-danger/30 bg-app-paper text-danger hover:bg-danger/5 active:scale-[0.98]',
 }
 
 export function Button({

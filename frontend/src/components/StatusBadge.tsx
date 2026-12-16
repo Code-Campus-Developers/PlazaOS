@@ -26,7 +26,7 @@ const dotClasses: Record<StatusVariant, string> = {
 export function StatusBadge({ variant, label, dot = false, className = '' }: StatusBadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${variantClasses[variant]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-md border border-current px-2.5 py-1 text-xs font-semibold ${variantClasses[variant]} ${className}`}
     >
       {dot ? (
         <span className={`h-1.5 w-1.5 rounded-full ${dotClasses[variant]}`} aria-hidden="true" />

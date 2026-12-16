@@ -167,7 +167,7 @@ export function UnitsList() {
         action={<Button onClick={() => navigate('/admin/units/new')}>Add Unit</Button>}
       />
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="mb-5 flex flex-wrap items-end gap-3 rounded-lg border-2 border-app-ink bg-app-paper p-4 shadow-card">
         <div className="w-56">
           <Input
             label="Search"
@@ -226,7 +226,7 @@ export function UnitsList() {
         </div>
       ) : null}
 
-      <div className="mt-4 flex items-center justify-between">
+      <div className="mt-5 flex flex-col gap-3 border-t border-app-ink/15 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <Text variant="bodySmall" className="text-slate-500">
           Showing {rangeStart}–{rangeEnd} of {total} units
         </Text>

@@ -14,7 +14,7 @@ export function Textarea({ label, error, helperText, className = '', id, rows = 
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={textareaId} className="text-[13px] font-medium text-slate-900">
+      <label htmlFor={textareaId} className="text-[13px] font-semibold text-app-ink">
         {label}
       </label>
       <textarea
@@ -22,8 +22,8 @@ export function Textarea({ label, error, helperText, className = '', id, rows = 
         rows={rows}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
-        className={`rounded-button border px-3 py-2 text-[15px] text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary-light ${
-          error ? 'border-danger' : 'border-slate-200'
+        className={`w-full rounded-md border-2 bg-app-paper px-3 py-2 text-[15px] text-app-ink placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-app-blue-light ${
+          error ? 'border-danger' : 'border-app-ink/25'
         } ${className}`}
         {...props}
       />

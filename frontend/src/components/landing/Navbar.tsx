@@ -11,19 +11,19 @@ export function Navbar() {
   const [isOpen, setIsOpen] = useState(false)
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/80 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b-2 border-app-ink bg-app-paper/95 backdrop-blur">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between">
+        <div className="flex h-[76px] items-center justify-between">
           <div className="flex items-center gap-8">
-            <Link to="/" className="flex items-center gap-2 text-primary">
+            <Link to="/" className="flex items-center gap-2 border-2 border-app-ink bg-white px-2 py-1 shadow-card">
               <img src="/PlazaOS%20logo.png" alt="PlazaOS" className="h-8 w-auto" />
             </Link>
-            <nav className="hidden md:flex items-center gap-6">
+            <nav className="hidden items-center gap-6 md:flex">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.label}
                   href={link.href}
-                  className="text-sm font-medium text-slate-500 hover:text-primary transition-colors"
+                  className="text-sm font-semibold text-app-ink/70 transition-colors hover:text-app-blue"
                 >
                   {link.label}
                 </a>
@@ -31,11 +31,11 @@ export function Navbar() {
             </nav>
           </div>
 
-          <div className="hidden md:flex items-center gap-3">
-            <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-button border border-primary bg-white px-4 text-[15px] font-semibold text-primary hover:bg-primary/5 transition-colors">
+          <div className="hidden items-center gap-3 md:flex">
+            <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-md border-2 border-app-ink bg-app-paper px-4 text-[15px] font-semibold text-app-ink shadow-card transition-colors hover:bg-app-gold">
               Log In
             </Link>
-            <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-button bg-primary px-4 text-[15px] font-semibold text-white hover:bg-primary-light transition-colors">
+            <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-md border-2 border-app-ink bg-app-blue px-4 text-[15px] font-semibold text-white shadow-button transition-all hover:bg-app-blue-dark hover:shadow-none">
               Get Started
             </Link>
           </div>
@@ -43,7 +43,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setIsOpen((prev) => !prev)}
-            className="md:hidden flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-50"
+            className="flex h-11 w-11 items-center justify-center border-2 border-app-ink bg-app-gold text-app-ink transition-colors hover:bg-white md:hidden"
             aria-label="Toggle menu"
             aria-expanded={isOpen}
           >
@@ -63,13 +63,13 @@ export function Navbar() {
         </div>
 
         {isOpen && (
-          <div className="md:hidden border-t border-slate-200 pb-4 pt-2">
+          <div className="border-t-2 border-app-ink pb-4 pt-3 md:hidden">
             <nav className="flex flex-col gap-1">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.label}
                   href={link.href}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                  className="rounded-md px-3 py-3 text-sm font-semibold text-app-ink transition-colors hover:bg-app-gold"
                   onClick={() => setIsOpen(false)}
                 >
                   {link.label}
@@ -77,10 +77,10 @@ export function Navbar() {
               ))}
             </nav>
             <div className="mt-3 flex flex-col gap-2">
-              <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-button border border-primary bg-white px-4 text-[15px] font-semibold text-primary hover:bg-primary/5 transition-colors">
+              <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-md border-2 border-app-ink bg-app-paper px-4 text-[15px] font-semibold text-app-ink transition-colors hover:bg-app-gold">
                 Log In
               </Link>
-              <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-button bg-primary px-4 text-[15px] font-semibold text-white hover:bg-primary-light transition-colors">
+              <Link to="/login" className="inline-flex min-h-[44px] items-center justify-center rounded-md border-2 border-app-ink bg-app-blue px-4 text-[15px] font-semibold text-white shadow-button transition-all hover:bg-app-blue-dark hover:shadow-none">
                 Get Started
               </Link>
             </div>

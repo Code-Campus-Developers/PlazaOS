@@ -67,7 +67,7 @@ export function Notifications() {
                   {items.map((item) => (
                     <div
                       key={item.id}
-                      className={`flex flex-col gap-2 rounded border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between ${
+                      className={`flex flex-col gap-2 rounded-md border-2 border-app-ink/15 bg-app-canvas p-4 sm:flex-row sm:items-center sm:justify-between ${
                         item.read ? 'opacity-60' : ''
                       }`}
                     >

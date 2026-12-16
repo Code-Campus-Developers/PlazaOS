@@ -115,7 +115,7 @@ export function AccountSetup() {
 
   if (isCheckingInvitation) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-200/40 px-4 py-8">
+      <div className="flex min-h-screen items-center justify-center bg-app-canvas px-4 py-8">
         <Card className="w-full max-w-md">
           <Text variant="h1">Checking your invitation</Text>
           <Text variant="body" className="mt-2 text-slate-500">
@@ -128,7 +128,7 @@ export function AccountSetup() {
 
   if (token && invitation && !invitation.valid) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-200/40 px-4 py-8">
+      <div className="flex min-h-screen items-center justify-center bg-app-canvas px-4 py-8">
         <Card className="w-full max-w-md">
           <Text variant="h1">This link can’t be used</Text>
           <Text variant="body" className="mt-2 text-slate-500">
@@ -143,7 +143,7 @@ export function AccountSetup() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-200/40 px-4 py-8">
+    <div className="flex min-h-screen items-center justify-center bg-app-canvas px-4 py-8">
       <Card className="w-full max-w-md">
         <Text variant="h1">Secure your account</Text>
         <Text variant="body" className="mt-2 text-slate-500">

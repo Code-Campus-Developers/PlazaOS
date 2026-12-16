@@ -66,7 +66,7 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-app-ink/65 p-4 backdrop-blur-sm"
       onClick={handleOverlayClick}
     >
       <div
@@ -76,11 +76,11 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
         aria-labelledby={titleId}
         aria-describedby={descId}
         tabIndex={-1}
-        className={`w-full ${sizeClasses[size]} rounded-xl border border-slate-200 bg-white shadow-xl focus:outline-none animate-fade-in`}
+        className={`w-full ${sizeClasses[size]} rounded-lg border-2 border-app-ink bg-app-paper shadow-button focus:outline-none animate-fade-in`}
       >
-        <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
+        <div className="flex items-start justify-between border-b border-app-ink/15 px-5 py-4">
           <div>
-            <h2 id={titleId} className="text-lg font-semibold text-slate-900">
+            <h2 id={titleId} className="font-display text-lg font-semibold text-app-ink">
               {title}
             </h2>
             {description ? (
@@ -93,7 +93,7 @@ export function Modal({ isOpen, onClose, title, description, children, size = 'm
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-light"
+            className="flex h-9 w-9 items-center justify-center border border-app-ink/20 text-app-ink/60 transition-colors hover:bg-app-gold hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-blue-light"
           >
             <X aria-hidden="true" size={18} />
           </button>

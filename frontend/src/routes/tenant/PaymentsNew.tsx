@@ -50,9 +50,9 @@ export function PaymentsNew() {
   }
 
   return (
-    <div className="px-4 sm:px-6">
-      <Text variant="h1">Pay yearly rent</Text>
-      <Card className="mt-4">
+    <div className="mx-auto w-full max-w-7xl">
+      <Text variant="h1" className="mb-6 border-b-2 border-app-ink/15 pb-5">Pay yearly rent</Text>
+      <Card className="mt-4 max-w-2xl">
         {isLoading ? (
           <Text variant="bodySmall">Loading outstanding charges…</Text>
         ) : rentCharges.length === 0 ? (

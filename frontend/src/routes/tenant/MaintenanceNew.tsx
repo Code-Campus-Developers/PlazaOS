@@ -65,9 +65,9 @@ export function MaintenanceNew() {
   const isSubmitting = create.isPending
 
   return (
-    <div className="px-4 sm:px-6">
-      <Text variant="h1">New Maintenance Request</Text>
-      <Card className="mt-4">
+    <div className="mx-auto w-full max-w-7xl">
+      <Text variant="h1" className="mb-6 border-b-2 border-app-ink/15 pb-5">New Maintenance Request</Text>
+      <Card className="mt-4 max-w-3xl">
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <Input
             label="Title"
@@ -95,7 +95,7 @@ export function MaintenanceNew() {
           />
 
           <div>
-            <label className="text-[13px] font-medium text-slate-900">Images</label>
+            <label className="text-[13px] font-semibold text-app-ink">Images</label>
             <input
               type="file"
               multiple
@@ -106,7 +106,7 @@ export function MaintenanceNew() {
             />
             <div className="mt-2 flex flex-wrap gap-2">
               {previewUrls.map((src, i) => (
-                <img key={i} src={src} alt={`preview-${i}`} className="h-20 w-20 flex-none rounded border border-slate-200 object-cover" />
+                <img key={i} src={src} alt={`preview-${i}`} className="h-20 w-20 flex-none rounded-md border-2 border-app-ink/20 object-cover" />
               ))}
             </div>
             {imageError ? (

@@ -14,7 +14,7 @@ export function Input({ label, error, helperText, className = '', id, action, ..
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={inputId} className="text-[13px] font-medium text-slate-900">
+      <label htmlFor={inputId} className="text-[13px] font-semibold text-app-ink">
         {label}
       </label>
       <div className="relative">
@@ -22,8 +22,8 @@ export function Input({ label, error, helperText, className = '', id, action, ..
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`min-h-[44px] rounded-button border px-3 text-[15px] text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-primary-light ${
-            error ? 'border-danger' : 'border-slate-200'
+          className={`min-h-[44px] w-full rounded-md border-2 bg-app-paper px-3 text-[15px] text-app-ink placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-app-blue-light ${
+            error ? 'border-danger' : 'border-app-ink/25'
           } ${action ? 'pr-10' : ''} ${className}`}
           {...props}
         />

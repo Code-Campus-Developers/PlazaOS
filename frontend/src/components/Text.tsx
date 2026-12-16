@@ -3,10 +3,10 @@ import type { ElementType, ReactNode } from 'react'
 export type TextVariant = 'display' | 'h1' | 'h2' | 'h3' | 'body' | 'bodySmall' | 'caption' | 'button'
 
 const variantClasses: Record<TextVariant, string> = {
-  display: 'text-[28px] leading-[1.3] font-bold',
-  h1: 'text-2xl leading-[1.3] font-bold',
-  h2: 'text-xl leading-[1.3] font-semibold',
-  h3: 'text-base leading-[1.4] font-semibold',
+  display: 'font-display text-[28px] leading-[1.3] font-bold',
+  h1: 'font-display text-2xl leading-[1.3] font-bold',
+  h2: 'font-display text-xl leading-[1.3] font-semibold',
+  h3: 'font-display text-base leading-[1.4] font-semibold',
   body: 'text-[15px] leading-[1.5] font-normal',
   bodySmall: 'text-[13px] leading-[1.5] font-normal',
   caption: 'text-xs leading-[1.4] font-medium',

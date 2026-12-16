@@ -81,19 +81,19 @@ function LoginForm({ onSignIn, onComplete }: LoginFormProps) {
       {user ? (
         /* ---------- Welcome state ---------- */
         <div className="cursor-pointer py-6 text-center" onClick={handleSkipWelcome}>
-          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#6B6B7D]">Welcome back</p>
-          <p className="mt-3 font-display text-3xl font-bold tracking-tight text-[#16161F]">{user.name}</p>
-          <p className="mt-4 text-sm text-[#6B6B7D]">Taking you to your dashboard…</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-slate-500">Welcome back</p>
+          <p className="mt-3 font-display text-3xl font-bold tracking-tight text-app-ink">{user.name}</p>
+          <p className="mt-4 text-sm text-slate-500">Taking you to your dashboard…</p>
         </div>
       ) : (
         /* ---------- Sign-in state ---------- */
         <>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[#16161F]">Sign in</h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#6B6B7D]">First time? Use the password from your welcome email.</p>
+          <h1 className="font-display text-2xl font-bold tracking-tight text-app-ink">Sign in</h1>
+          <p className="mt-2 text-sm leading-relaxed text-slate-500">First time? Use the password from your welcome email.</p>
 
           <form onSubmit={handleSubmit} className="mt-7 space-y-5" noValidate>
             <div>
-              <label htmlFor="email" className="mb-2 block font-mono text-[11px] uppercase tracking-[0.14em] text-[#6B6B7D]">
+              <label htmlFor="email" className="mb-2 block font-mono text-[11px] uppercase tracking-[0.14em] text-slate-500">
                 Email
               </label>
               <input
@@ -106,20 +106,20 @@ function LoginForm({ onSignIn, onComplete }: LoginFormProps) {
                 disabled={submitting}
                 aria-invalid={!!error}
                 aria-describedby={error ? 'signin-error' : undefined}
-                className="w-full rounded-lg border border-[#E6E6EF] bg-white px-4 py-3 text-[15px] text-[#16161F] outline-none transition-colors placeholder:text-[#A8A8B8] focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className="w-full rounded-md border-2 border-app-ink/25 bg-app-paper px-4 py-3 text-[15px] text-app-ink outline-none transition-colors placeholder:text-slate-400 focus:border-app-blue focus:ring-2 focus:ring-app-blue/20"
               />
             </div>
 
             <div>
               <div className="mb-2 flex items-baseline justify-between">
-                <label htmlFor="password" className="block font-mono text-[11px] uppercase tracking-[0.14em] text-[#6B6B7D]">
+                <label htmlFor="password" className="block font-mono text-[11px] uppercase tracking-[0.14em] text-slate-500">
                   Password
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   disabled={submitting}
-                  className="font-mono text-[11px] uppercase tracking-[0.14em] text-primary hover:underline"
+                  className="font-mono text-[11px] uppercase tracking-[0.14em] text-app-blue hover:underline"
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
@@ -134,12 +134,12 @@ function LoginForm({ onSignIn, onComplete }: LoginFormProps) {
                 disabled={submitting}
                 aria-invalid={!!error}
                 aria-describedby={error ? 'signin-error' : undefined}
-                className="w-full rounded-lg border border-[#E6E6EF] bg-white px-4 py-3 text-[15px] text-[#16161F] outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
+                className="w-full rounded-md border-2 border-app-ink/25 bg-app-paper px-4 py-3 text-[15px] text-app-ink outline-none transition-colors focus:border-app-blue focus:ring-2 focus:ring-app-blue/20"
               />
             </div>
 
             {error && (
-              <p id="signin-error" role="alert" className="rounded-lg border border-[#F0D4D4] bg-[#FDF5F5] px-4 py-3 text-sm text-[#9B2C2C]">
+              <p id="signin-error" role="alert" className="rounded-md border-2 border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">
                 {error}
               </p>
             )}
@@ -148,7 +148,7 @@ function LoginForm({ onSignIn, onComplete }: LoginFormProps) {
               type="submit"
               disabled={submitting}
               aria-busy={submitting}
-              className="w-full rounded-lg bg-primary px-4 py-3.5 text-[15px] font-semibold text-white transition-colors hover:bg-primary-light focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-md border-2 border-app-ink bg-app-blue px-4 py-3.5 text-[15px] font-semibold text-white shadow-button transition-colors hover:bg-app-blue-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-app-blue-light focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {submitting ? (
                 <span role="status" aria-live="polite" className="inline-flex items-center justify-center gap-2">
@@ -161,9 +161,9 @@ function LoginForm({ onSignIn, onComplete }: LoginFormProps) {
             </button>
           </form>
 
-          <p className="mt-6 border-t border-[#E6E6EF] pt-5 text-[13px] leading-relaxed text-[#6B6B7D]">
+          <p className="mt-6 border-t border-app-ink/15 pt-5 text-[13px] leading-relaxed text-slate-500">
             Forgotten your password?{' '}
-            <Link to="/forgot-password" className="font-medium text-primary hover:underline">
+            <Link to="/forgot-password" className="font-medium text-app-blue hover:underline">
               Reset it
             </Link>
             .
