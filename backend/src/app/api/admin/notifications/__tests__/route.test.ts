@@ -27,7 +27,18 @@ describe('GET /admin/notifications', () => {
 
   it('returns the mapped notification list', async () => {
     vi.mocked(prisma.notification.findMany).mockResolvedValue([
-      { id: 'notif-1', type: 'payment', title: 'Payment received', body: 'Body', date: '2026-08-01', read: false },
+      {
+        id: 'notif-1',
+        type: 'payment',
+        title: 'Payment received',
+        body: 'Body',
+        date: '2026-08-01',
+        read: false,
+        audience: 'admin',
+        recipientId: null,
+        createdAt: new Date('2026-08-01T00:00:00Z'),
+        updatedAt: new Date('2026-08-01T00:00:00Z'),
+      },
     ])
 
     const response = await GET(adminRequest(), undefined as never)

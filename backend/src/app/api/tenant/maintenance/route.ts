@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
@@ -85,7 +84,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     description: parsed.data.description,
     priority: parsed.data.priority ?? 'medium',
     category: parsed.data.category,
-    images: images as Prisma.InputJsonValue,
+    images: images.map(({ url, publicId }) => ({ url, publicId })),
   } })
 
   return NextResponse.json({ success: true, id: doc.id })

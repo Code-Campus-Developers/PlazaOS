@@ -107,7 +107,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   let tenants = users.map((user) => {
     const key = user.id
     const derivedRentStatus = deriveRentStatus(chargesByTenant.get(key) ?? [])
-    return toPublicTenant(user, leaseByTenant.get(key), derivedRentStatus)
+    return toPublicTenant(user, leaseByTenant.get(key) ?? null, derivedRentStatus)
   })
 
   if (rentStatus && rentStatus !== 'all') {

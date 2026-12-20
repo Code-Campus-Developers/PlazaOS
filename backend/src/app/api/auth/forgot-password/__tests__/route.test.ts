@@ -212,7 +212,9 @@ describe('POST /auth/forgot-password', () => {
     const after = Date.now()
 
     const createCall = vi.mocked(prisma.passwordResetToken.create).mock.calls[0]
-    const expiresAt = createCall[0].data.expiresAt.getTime()
+    const expiresAtValue = createCall[0].data.expiresAt
+    if (!(expiresAtValue instanceof Date)) throw new Error('Expected expiresAt to be a Date')
+    const expiresAt = expiresAtValue.getTime()
 
     expect(expiresAt).toBeGreaterThanOrEqual(before + 30 * 60_000)
     expect(expiresAt).toBeLessThanOrEqual(after + 30 * 60_000 + 1000)

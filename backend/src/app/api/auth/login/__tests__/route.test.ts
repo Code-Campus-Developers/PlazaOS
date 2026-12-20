@@ -80,6 +80,23 @@ describe('POST /auth/login', () => {
     expect((await response.json()).token).toBeUndefined()
   })
 
+  it('does not issue a token for an unsupported account role', async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
+      name: 'Jane Cooper',
+      email: 'jane@example.com',
+      role: 'manager',
+      mustChangePassword: false,
+      passwordHash: 'hashed',
+    } as never)
+    vi.mocked(verifyPassword).mockResolvedValue(true as never)
+
+    const response = await POST(loginRequest({ email: 'jane@example.com', password: 'correct-password' }), undefined as never)
+
+    expect(response.status).toBe(500)
+    expect(await response.json()).toEqual({ message: 'Internal server error' })
+  })
+
   it('rejects a malformed body with 400 before touching the database', async () => {
     const response = await POST(loginRequest({ email: 'not-an-email' }), undefined as never)
 

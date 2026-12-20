@@ -45,6 +45,10 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     throw new ApiError('This account has been deactivated. Please contact the administrator.', 403)
   }
 
+  if (user.role !== 'admin' && user.role !== 'tenant') {
+    throw new Error('User has an unsupported role')
+  }
+
   const token = signToken({ sub: user.id, role: user.role })
 
   return NextResponse.json({

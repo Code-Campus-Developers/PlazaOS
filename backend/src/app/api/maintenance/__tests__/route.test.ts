@@ -66,8 +66,8 @@ describe('GET /maintenance (admin)', () => {
 
     await GET(adminGet('http://localhost/api/maintenance?search=leak'), undefined as never)
 
-    const filterArg = vi.mocked(prisma.maintenanceRequest.findMany).mock.calls[0][0]
-    expect(filterArg.where.OR).toHaveLength(2)
+    const filterArg = vi.mocked(prisma.maintenanceRequest.findMany).mock.calls[0]?.[0]
+    expect(filterArg?.where?.OR).toHaveLength(2)
   })
 
   it('rejects a tenant-role token with 403', async () => {

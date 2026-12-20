@@ -33,7 +33,7 @@ describe('annual rent charges', () => {
     expect(getAnnualRentChargeDetails(lease, new Date('2026-11-15T12:00:00Z'))).toEqual({
       tenantId: 'tenant-1',
       unitId: 'unit-1',
-      leaseId: lease._id,
+      leaseId: lease.id,
       period: '2026-08-01 to 2027-07-31',
       amount: 1200,
       dueDate: '2026-08-01',
