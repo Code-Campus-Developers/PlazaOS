@@ -3,13 +3,12 @@ import { POST } from '@/app/api/webhooks/payment-gateway/route'
 import { verifyPaystackSignature } from '@/lib/paystack'
 import { settlePaymentByReference } from '@/lib/settle-payment'
 import { refundPaymentByReference } from '@/lib/refund-payment'
-import { Payment } from '@/models/Payment'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
+vi.mock('@/lib/prisma', () => ({ prisma: { payment: { updateMany: vi.fn() } } }))
 vi.mock('@/lib/paystack', () => ({ verifyPaystackSignature: vi.fn() }))
 vi.mock('@/lib/settle-payment', () => ({ settlePaymentByReference: vi.fn() }))
 vi.mock('@/lib/refund-payment', () => ({ refundPaymentByReference: vi.fn() }))
-vi.mock('@/models/Payment', () => ({ Payment: { updateOne: vi.fn() } }))
 
 function makeRequest(body: unknown) {
   return new Request('http://localhost/api/webhooks/payment-gateway', {
@@ -25,7 +24,7 @@ describe('POST /webhooks/payment-gateway', () => {
     vi.mocked(verifyPaystackSignature).mockReturnValue(true)
     vi.mocked(settlePaymentByReference).mockResolvedValue({ settled: true, outcome: 'paid' })
     vi.mocked(refundPaymentByReference).mockResolvedValue({ refunded: true })
-    vi.mocked(Payment.updateOne).mockResolvedValue({} as never)
+    vi.mocked(prisma.payment.updateMany).mockResolvedValue({ count: 1 })
   })
 
   it('settles the payment on charge.success', async () => {
@@ -54,10 +53,10 @@ describe('POST /webhooks/payment-gateway', () => {
       makeRequest({ event: 'charge.success', data: { reference: 'ref-1', id: 302961 } }),
     )
 
-    expect(Payment.updateOne).toHaveBeenCalledWith(
-      { gatewayReference: 'ref-1' },
-      { $set: { gatewayTransactionId: '302961' } },
-    )
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({
+      where: { gatewayReference: 'ref-1' },
+      data: { gatewayTransactionId: '302961' },
+    })
   })
 
   it('is harmless when the same event is delivered twice', async () => {

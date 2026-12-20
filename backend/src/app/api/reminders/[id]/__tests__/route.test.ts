@@ -2,10 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/reminders/[id]/route'
 import { signToken } from '@/lib/jwt'
-import { Reminder } from '@/models/Reminder'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/Reminder', () => ({ Reminder: { findById: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { reminder: { findUnique: vi.fn() } } }))
 
 function adminRequest() {
   const token = signToken({ sub: 'admin-1', role: 'admin' })
@@ -16,14 +15,14 @@ describe('GET /reminders/:id (admin)', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns 404 when not found', async () => {
-    vi.mocked(Reminder.findById).mockResolvedValue(null as never)
+    vi.mocked(prisma.reminder.findUnique).mockResolvedValue(null as never)
     const response = await GET(adminRequest(), { params: Promise.resolve({ id: 'rem-1' }) })
     expect(response.status).toBe(404)
   })
 
   it('returns the reminder detail when found', async () => {
-    vi.mocked(Reminder.findById).mockResolvedValue({
-      _id: 'rem-1',
+    vi.mocked(prisma.reminder.findUnique).mockResolvedValue({
+      id: 'rem-1',
       title: 'Rent due soon',
       message: 'Your rent is due',
       type: 'automatic',

@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { User as UserRecord, Lease as LeaseRecord } from '@prisma/client'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { User } from '@/models/User'
-import { Lease } from '@/models/Lease'
-import { RentCharge } from '@/models/RentCharge'
+import { prisma } from '@/lib/prisma'
 import { ANNUAL_RENT_PERIOD_REGEX } from '@/lib/annual-rent-charge'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
@@ -13,20 +11,19 @@ export { corsOptions as OPTIONS }
 export const DELETE = withErrorHandling(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   requireRole(request, 'admin')
   const { id } = await params
-  await dbConnect()
-  const user = await User.findOne({ _id: id, role: 'tenant' }).catch(() => null)
+  const user = await prisma.user.findFirst({ where: { id, role: 'tenant' } })
   if (!user) throw new ApiError('Tenant not found', 404)
 
   const [leases, charges, payments, maintenance] = await Promise.all([
-    Lease.countDocuments({ tenantId: user._id }),
-    RentCharge.countDocuments({ tenantId: user._id }),
-    (await import('@/models/Payment')).Payment.countDocuments({ tenantId: user._id }),
-    (await import('@/models/MaintenanceRequest')).MaintenanceRequest.countDocuments({ tenantId: user._id }),
+    prisma.lease.count({ where: { tenantId: user.id } }),
+    prisma.rentCharge.count({ where: { tenantId: user.id } }),
+    prisma.payment.count({ where: { tenantId: user.id } }),
+    prisma.maintenanceRequest.count({ where: { tenantId: user.id } }),
   ])
   if (leases || charges || payments || maintenance) {
     throw new ApiError('Cannot delete tenant with linked leases, payments, rent charges, or maintenance requests', 409)
   }
-  await User.deleteOne({ _id: user._id })
+  await prisma.user.delete({ where: { id: user.id } })
   return NextResponse.json({ success: true })
 })
 
@@ -36,13 +33,13 @@ function deriveRentStatus(charges: { status: string }[]): 'paid' | 'due' | 'over
   return 'paid'
 }
 
-function toPublicTenant(user: any, lease: any, rentStatus: 'paid' | 'due' | 'overdue') {
+function toPublicTenant(user: UserRecord, lease: LeaseRecord | null, rentStatus: 'paid' | 'due' | 'overdue') {
   return {
-    id: user._id.toString(),
+    id: user.id,
     name: user.name,
     email: user.email,
     phone: user.phone,
-    unitId: user.unitId ? user.unitId.toString() : undefined,
+    unitId: user.unitId ?? undefined,
     unitNumber: user.unitNumber,
     leaseStart: lease?.startDate,
     leaseEnd: lease?.endDate,
@@ -55,23 +52,30 @@ function toPublicTenant(user: any, lease: any, rentStatus: 'paid' | 'due' | 'ove
 }
 
 async function loadTenant(id: string) {
-  const user = await User.findOne({ _id: id, role: 'tenant' }).catch(() => null)
+  const user = await prisma.user.findFirst({ where: { id, role: 'tenant' } })
   if (!user) return null
   const [lease, charges] = await Promise.all([
-    Lease.findOne({ tenantId: user._id, status: 'active' }).sort({ startDate: -1 }),
-    RentCharge.find({
-      tenantId: user._id,
-      status: { $in: ['due', 'overdue'] },
-      period: { $regex: ANNUAL_RENT_PERIOD_REGEX },
+    prisma.lease.findFirst({ where: { tenantId: user.id, status: 'active' }, orderBy: { startDate: 'desc' } }),
+    prisma.rentCharge.findMany({
+      where: {
+        tenantId: user.id,
+        status: { in: ['due', 'overdue'] },
+        period: { contains: ' to ' },
+      },
     }),
   ])
-  return { user, lease, rentStatus: deriveRentStatus(charges.map((charge) => ({ status: charge.status }))) }
+  return {
+    user,
+    lease,
+    rentStatus: deriveRentStatus(
+      charges.filter((charge) => ANNUAL_RENT_PERIOD_REGEX.test(charge.period)).map(({ status }) => ({ status })),
+    ),
+  }
 }
 
 export const GET = withErrorHandling(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   requireRole(request, 'admin')
   const { id } = await params
-  await dbConnect()
   const found = await loadTenant(id)
   if (!found) throw new ApiError('Tenant not found', 404)
   return NextResponse.json(toPublicTenant(found.user, found.lease, found.rentStatus))
@@ -104,7 +108,6 @@ export const PATCH = withErrorHandling(async (request: NextRequest, { params }: 
   const parsed = updateTenantSchema.safeParse(body)
   if (!parsed.success) throw new ApiError('Invalid tenant update', 400)
 
-  await dbConnect()
   const found = await loadTenant(id)
   if (!found) throw new ApiError('Tenant not found', 404)
 
@@ -121,18 +124,33 @@ export const PATCH = withErrorHandling(async (request: NextRequest, { params }: 
         409,
       )
     }
-    found.user.accountStatus = parsed.data.accountStatus
   }
-  if (parsed.data.status !== undefined) found.user.status = parsed.data.status
-  if (parsed.data.mustChangePassword !== undefined) found.user.mustChangePassword = parsed.data.mustChangePassword
-  await found.user.save()
 
+  let updatedUser = found.user
+  let updatedLease = found.lease
   if (parsed.data.leaseEnd !== undefined || parsed.data.monthlyRent !== undefined) {
     if (!found.lease) throw new ApiError('This tenant has no active lease to update', 409)
-    if (parsed.data.leaseEnd !== undefined) found.lease.endDate = parsed.data.leaseEnd
-    if (parsed.data.monthlyRent !== undefined) found.lease.rentAmount = parsed.data.monthlyRent
-    await found.lease.save()
   }
 
-  return NextResponse.json(toPublicTenant(found.user, found.lease, found.rentStatus))
+  await prisma.$transaction(async (tx) => {
+    const userData = {
+      ...(parsed.data.accountStatus !== undefined && { accountStatus: parsed.data.accountStatus }),
+      ...(parsed.data.status !== undefined && { status: parsed.data.status }),
+      ...(parsed.data.mustChangePassword !== undefined && { mustChangePassword: parsed.data.mustChangePassword }),
+    }
+    if (Object.keys(userData).length > 0) {
+      updatedUser = await tx.user.update({ where: { id: found.user.id }, data: userData })
+    }
+    if (found.lease && (parsed.data.leaseEnd !== undefined || parsed.data.monthlyRent !== undefined)) {
+      updatedLease = await tx.lease.update({
+        where: { id: found.lease.id },
+        data: {
+          ...(parsed.data.leaseEnd !== undefined && { endDate: parsed.data.leaseEnd }),
+          ...(parsed.data.monthlyRent !== undefined && { rentAmount: parsed.data.monthlyRent }),
+        },
+      })
+    }
+  })
+
+  return NextResponse.json(toPublicTenant(updatedUser, updatedLease, found.rentStatus))
 })

@@ -1,6 +1,4 @@
-import { Reminder } from '@/models/Reminder'
-import { Notification } from '@/models/Notification'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { sendEmail } from './email'
 
 interface ProcessRemindersResult {
@@ -14,49 +12,58 @@ interface ProcessRemindersResult {
 // etc.), per BACKEND_BUILD_PLAN.md §8.
 export async function processReminders(now: Date = new Date()): Promise<ProcessRemindersResult> {
   const today = now.toISOString().slice(0, 10)
-  const due = await Reminder.find({ status: 'scheduled', scheduledFor: { $lte: today } })
+  const due = await prisma.reminder.findMany({
+    where: { status: 'scheduled', scheduledFor: { lte: today } },
+    include: { targets: { select: { tenantId: true } } },
+  })
 
   let sent = 0
   let failed = 0
 
   for (const reminder of due) {
     // Atomic claim so a concurrent/restarted run can't send the same reminder twice.
-    const claimed = await Reminder.findOneAndUpdate({ _id: reminder._id, status: 'scheduled' }, { status: 'sent' })
-    if (!claimed) continue
+    const claim = await prisma.reminder.updateMany({
+      where: { id: reminder.id, status: 'scheduled' },
+      data: { status: 'sent' },
+    })
+    if (claim.count === 0) continue
 
     try {
       const date = now.toISOString().slice(0, 10)
-      const recipientIds: (typeof reminder.targetTenantIds)[number][] =
-        reminder.target === 'everyone' ? [undefined] : (reminder.targetTenantIds ?? [])
+      const tenants =
+        reminder.target === 'everyone'
+          ? await prisma.user.findMany({ where: { role: 'tenant' }, select: { id: true, email: true } })
+          : await prisma.user.findMany({
+              where: { id: { in: reminder.targets.map(({ tenantId }) => tenantId) } },
+              select: { id: true, email: true },
+            })
 
-      await Notification.insertMany(
-        recipientIds.map((recipientId) => ({
+      await prisma.$transaction([
+        prisma.notification.createMany({
+          data: tenants.map((tenant) => ({
           audience: 'tenant',
-          recipientId,
+          recipientId: tenant.id,
           type: 'reminder',
           title: reminder.title,
           body: reminder.message,
           date,
           read: false,
-        })),
-      )
-      await Notification.create({
-        audience: 'admin',
-        type: 'reminder',
-        title: `Reminder sent — ${reminder.title}`,
-        body: reminder.targetLabel,
-        date,
-        read: false,
-      })
+          })),
+        }),
+        prisma.notification.create({
+          data: {
+            audience: 'admin',
+            type: 'reminder',
+            title: `Reminder sent — ${reminder.title}`,
+            body: reminder.targetLabel,
+            date,
+            read: false,
+          },
+        }),
+      ])
 
       // Email is decoupled from notification creation — a provider outage
       // must never block the reminder sweep from completing (src/lib/email.ts).
-      const tenants =
-        reminder.target === 'everyone'
-          ? await User.find({ role: 'tenant' }).select('email').lean()
-          : await User.find({ _id: { $in: reminder.targetTenantIds ?? [] } })
-              .select('email')
-              .lean()
       await Promise.all(
         tenants
           .filter((tenant) => tenant.email)
@@ -65,8 +72,8 @@ export async function processReminders(now: Date = new Date()): Promise<ProcessR
 
       sent++
     } catch (err) {
-      console.error('Failed to send reminder', reminder._id, err)
-      await Reminder.findByIdAndUpdate(reminder._id, { status: 'failed' })
+      console.error('Failed to send reminder', reminder.id, err)
+      await prisma.reminder.update({ where: { id: reminder.id }, data: { status: 'failed' } })
       failed++
     }
   }

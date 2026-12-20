@@ -1,10 +1,9 @@
-import { Notification } from '@/models/Notification'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { sendEmail } from './email'
 import { formatAmount } from './currency'
 
 interface PaymentSummary {
-  tenantId: unknown
+  tenantId: string
   tenantName: string
   unitNumber: string
   amount: number
@@ -33,7 +32,8 @@ export async function notifyPaymentOutcome(
         ? `Your payment of ${amount} was refunded and the rent is due again.`
         : `Your payment of ${amount} could not be processed.`
 
-  await Notification.create([
+  await prisma.notification.createMany({
+    data: [
     {
       audience: 'tenant',
       recipientId: payment.tenantId,
@@ -56,11 +56,12 @@ export async function notifyPaymentOutcome(
       date,
       read: false,
     },
-  ])
+    ],
+  })
 
   // Email is decoupled from notification creation — a provider outage must
   // never block a payment from settling (see src/lib/email.ts).
-  const tenant = await User.findById(payment.tenantId).select('email').lean()
+  const tenant = await prisma.user.findUnique({ where: { id: payment.tenantId }, select: { email: true } })
   if (tenant?.email) {
     await sendEmail({ to: tenant.email, subject: title, html: `<p>${tenantBody}</p>` })
   }

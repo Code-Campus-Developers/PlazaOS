@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { Payment } from '@/models/Payment'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
@@ -11,15 +9,16 @@ export const GET = withErrorHandling(async (request: NextRequest, { params }: { 
   requireRole(request, 'admin')
   const { paymentId } = await params
 
-  await dbConnect()
-  const payment = await Payment.findById(paymentId).catch(() => null)
+  const payment = await prisma.payment.findUnique({ where: { id: paymentId } })
   if (!payment) throw new ApiError('Payment not found', 404)
 
-  const recordedByName = payment.recordedBy ? (await User.findById(payment.recordedBy))?.name : undefined
+  const recorder = payment.recordedBy
+    ? await prisma.user.findUnique({ where: { id: payment.recordedBy }, select: { name: true } })
+    : null
 
   return NextResponse.json({
-    id: payment._id.toString(),
-    tenantId: payment.tenantId.toString(),
+    id: payment.id,
+    tenantId: payment.tenantId,
     tenantName: payment.tenantName,
     unitNumber: payment.unitNumber,
     amount: payment.amount,
@@ -27,7 +26,7 @@ export const GET = withErrorHandling(async (request: NextRequest, { params }: { 
     status: payment.status,
     date: payment.date,
     note: payment.note,
-    recordedBy: recordedByName,
+    recordedBy: recorder?.name,
     receiptAvailable: payment.status === 'paid',
   })
 })

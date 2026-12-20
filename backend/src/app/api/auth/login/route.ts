@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { verifyPassword } from '@/lib/password'
 import { signToken } from '@/lib/jwt'
 import { ApiError } from '@/lib/api-error'
@@ -28,8 +27,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   rateLimit(`login:ip:${clientIp(request)}`, 20, 5 * 60_000)
   rateLimit(`login:email:${parsed.data.email.toLowerCase()}`, 5, 5 * 60_000)
 
-  await dbConnect()
-  const user = await User.findOne({ email: parsed.data.email.toLowerCase() })
+  const user = await prisma.user.findUnique({ where: { email: parsed.data.email.toLowerCase() } })
   if (!user) throw new ApiError('Invalid email or password', 401)
 
   // An account created through the invitation flow has no password until the
@@ -47,12 +45,12 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     throw new ApiError('This account has been deactivated. Please contact the administrator.', 403)
   }
 
-  const token = signToken({ sub: user._id.toString(), role: user.role })
+  const token = signToken({ sub: user.id, role: user.role })
 
   return NextResponse.json({
     token,
     user: {
-      id: user._id.toString(),
+      id: user.id,
       name: user.name,
       email: user.email,
       role: user.role,

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { Payment } from '@/models/Payment'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
 import { verifyTransaction } from '@/lib/paystack'
 import { settlePaymentByReference } from '@/lib/settle-payment'
@@ -22,9 +21,8 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   rateLimit(`verify-payment:${auth.sub}`, 30, 15 * 60_000)
   rateLimit(`verify-payment:ip:${clientIp(request)}`, 60, 15 * 60_000)
 
-  await dbConnect()
-  const payment = await Payment.findOne({ gatewayReference: reference })
-  if (!payment || payment.tenantId.toString() !== auth.sub) throw new ApiError('Payment not found', 404)
+  const payment = await prisma.payment.findUnique({ where: { gatewayReference: reference } })
+  if (!payment || payment.tenantId !== auth.sub) throw new ApiError('Payment not found', 404)
 
   if (payment.status === 'pending') {
     const result = await verifyTransaction(reference)
@@ -56,7 +54,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     }
   }
 
-  const settled = await Payment.findById(payment._id)
+  const settled = await prisma.payment.findUnique({ where: { id: payment.id } })
   if (!settled) throw new ApiError('Payment not found', 404)
-  return NextResponse.json({ id: settled._id.toString(), status: settled.status })
+  return NextResponse.json({ id: settled.id, status: settled.status })
 })

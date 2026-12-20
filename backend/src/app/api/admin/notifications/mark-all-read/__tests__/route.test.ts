@@ -2,10 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/admin/notifications/mark-all-read/route'
 import { signToken } from '@/lib/jwt'
-import { Notification } from '@/models/Notification'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/Notification', () => ({ Notification: { updateMany: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { notification: { updateMany: vi.fn() } } }))
 
 function adminRequest(sub = 'admin-1') {
   const token = signToken({ sub, role: 'admin' })
@@ -19,17 +18,17 @@ describe('POST /admin/notifications/mark-all-read', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('marks every unread admin notification (broadcast or own) as read', async () => {
-    vi.mocked(Notification.updateMany).mockResolvedValue({ modifiedCount: 3 } as never)
+    vi.mocked(prisma.notification.updateMany).mockResolvedValue({ count: 3 })
 
     const response = await POST(adminRequest('admin-1'), undefined as never)
     const json = await response.json()
 
     expect(response.status).toBe(200)
     expect(json).toEqual({ success: true })
-    expect(Notification.updateMany).toHaveBeenCalledWith(
-      { audience: 'admin', $or: [{ recipientId: null }, { recipientId: 'admin-1' }], read: false },
-      { $set: { read: true } },
-    )
+    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+      where: { audience: 'admin', OR: [{ recipientId: null }, { recipientId: 'admin-1' }], read: false },
+      data: { read: true },
+    })
   })
 
   it('rejects a tenant-role token with 403', async () => {

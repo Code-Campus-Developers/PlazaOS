@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
+import { prisma } from '@/lib/prisma'
 import { verifyPaystackSignature } from '@/lib/paystack'
 import { settlePaymentByReference } from '@/lib/settle-payment'
 import { refundPaymentByReference } from '@/lib/refund-payment'
-import { Payment } from '@/models/Payment'
 
 // Called by Paystack's servers, not the browser — no CORS/Bearer auth here.
 // Trust comes entirely from verifying the `x-paystack-signature` header below,
@@ -49,18 +48,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    await dbConnect()
-
     if (event.event === 'charge.success') {
       const reference = event.data?.reference
       if (!reference) return new NextResponse('Invalid payload', { status: 400 })
 
       // Record the gateway's own transaction id for reconciliation.
       if (event.data.id !== undefined) {
-        await Payment.updateOne(
-          { gatewayReference: reference },
-          { $set: { gatewayTransactionId: String(event.data.id) } },
-        )
+        await prisma.payment.updateMany({
+          where: { gatewayReference: reference },
+          data: { gatewayTransactionId: String(event.data.id) },
+        })
       }
 
       // The reference, amount, currency and status are all checked before a

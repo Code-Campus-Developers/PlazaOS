@@ -1,22 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { Prisma, Unit as UnitRecord } from '@prisma/client'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { Unit } from '@/models/Unit'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
-import { escapeRegex, parsePageParams } from '@/lib/list-query'
+import { parsePageParams } from '@/lib/list-query'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
 
-function toPublicUnit(doc: any) {
+function toPublicUnit(doc: UnitRecord) {
   return {
-    id: doc._id.toString(),
+    id: doc.id,
     unitNumber: doc.unitNumber,
     floor: doc.floor,
     sizeSqft: doc.sizeSqft,
     monthlyRent: doc.monthlyRent,
     status: doc.status,
-    tenantId: doc.tenantId ? doc.tenantId.toString() : undefined,
+    tenantId: doc.tenantId ?? undefined,
     tenantName: doc.tenantName ?? undefined,
   }
 }
@@ -32,23 +32,24 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const status = searchParams.get('status')
   const floor = searchParams.get('floor')
   const sortBy = searchParams.get('sortBy') ?? 'unitNumber'
-  const sortDir = searchParams.get('sortDir') === 'desc' ? -1 : 1
+  const sortDir = searchParams.get('sortDir') === 'desc' ? 'desc' : 'asc'
   const { page, pageSize } = parsePageParams(searchParams)
 
   if (!SORT_FIELDS.includes(sortBy as (typeof SORT_FIELDS)[number])) throw new ApiError(`Invalid sortBy: ${sortBy}`, 400)
 
-  await dbConnect()
-  const filter: Record<string, unknown> = {}
-  if (search) filter.unitNumber = { $regex: escapeRegex(search), $options: 'i' }
-  if (status && status !== 'all') filter.status = status
-  if (floor && floor !== 'all') filter.floor = floor
+  const where: Prisma.UnitWhereInput = {}
+  if (search) where.unitNumber = { contains: search, mode: 'insensitive' }
+  if (status && status !== 'all') where.status = status
+  if (floor && floor !== 'all') where.floor = floor
 
   const [docs, total] = await Promise.all([
-    Unit.find(filter)
-      .sort({ [sortBy]: sortDir })
-      .skip((page - 1) * pageSize)
-      .limit(pageSize),
-    Unit.countDocuments(filter),
+    prisma.unit.findMany({
+      where,
+      orderBy: { [sortBy as (typeof SORT_FIELDS)[number]]: sortDir },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.unit.count({ where }),
   ])
 
   return NextResponse.json({ data: docs.map(toPublicUnit), total, page, pageSize })
@@ -70,17 +71,18 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const parsed = createUnitSchema.safeParse(body)
   if (!parsed.success) throw new ApiError('unitNumber, floor, sizeSqft, and yearly rent are required', 400)
 
-  await dbConnect()
-  const existing = await Unit.findOne({ unitNumber: parsed.data.unitNumber })
+  const existing = await prisma.unit.findUnique({ where: { unitNumber: parsed.data.unitNumber } })
   if (existing) throw new ApiError('A unit with this number already exists', 409)
 
-  const doc = await Unit.create({
-    unitNumber: parsed.data.unitNumber,
-    floor: parsed.data.floor,
-    sizeSqft: parsed.data.sizeSqft,
-    monthlyRent: parsed.data.monthlyRent,
-    status: parsed.data.status ?? 'vacant',
+  const doc = await prisma.unit.create({
+    data: {
+      unitNumber: parsed.data.unitNumber,
+      floor: parsed.data.floor,
+      sizeSqft: parsed.data.sizeSqft,
+      monthlyRent: parsed.data.monthlyRent,
+      status: parsed.data.status ?? 'vacant',
+    },
   })
 
-  return NextResponse.json({ success: true, id: doc._id.toString() })
+  return NextResponse.json({ success: true, id: doc.id })
 })

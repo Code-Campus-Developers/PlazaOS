@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { Notification } from '@/models/Notification'
+import { prisma } from '@/lib/prisma'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
@@ -8,12 +7,14 @@ export { corsOptions as OPTIONS }
 export const GET = withErrorHandling(async (request: NextRequest) => {
   const auth = requireRole(request, 'tenant')
 
-  await dbConnect()
-  const docs = await Notification.find({ audience: 'tenant', recipientId: auth.sub }).sort({ date: -1 })
+  const docs = await prisma.notification.findMany({
+    where: { audience: 'tenant', recipientId: auth.sub },
+    orderBy: { date: 'desc' },
+  })
 
   return NextResponse.json(
     docs.map((doc) => ({
-      id: doc._id.toString(),
+      id: doc.id,
       type: doc.type,
       title: doc.title,
       body: doc.body,

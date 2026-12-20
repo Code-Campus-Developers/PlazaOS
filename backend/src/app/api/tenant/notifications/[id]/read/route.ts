@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { Notification } from '@/models/Notification'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
@@ -10,12 +9,11 @@ export const POST = withErrorHandling(async (request: NextRequest, { params }: {
   const auth = requireRole(request, 'tenant')
   const { id } = await params
 
-  await dbConnect()
-  const doc = await Notification.findOne({ _id: id, audience: 'tenant', recipientId: auth.sub }).catch(() => null)
-  if (!doc) throw new ApiError('Not found', 404)
-
-  doc.read = true
-  await doc.save()
+  const result = await prisma.notification.updateMany({
+    where: { id, audience: 'tenant', recipientId: auth.sub },
+    data: { read: true },
+  })
+  if (result.count === 0) throw new ApiError('Not found', 404)
 
   return NextResponse.json({ success: true })
 })

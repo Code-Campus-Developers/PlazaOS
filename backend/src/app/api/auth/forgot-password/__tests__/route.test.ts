@@ -2,15 +2,19 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/auth/forgot-password/route'
 import { ApiError } from '@/lib/api-error'
-import { User } from '@/models/User'
-import { PasswordResetToken } from '@/models/PasswordResetToken'
+import { prisma } from '@/lib/prisma'
 import { hashResetToken } from '@/lib/password'
 import { rateLimit } from '@/lib/rate-limit'
 import { sendEmailWithStatus } from '@/lib/email'
 
 vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/User', () => ({ User: { findOne: vi.fn() } }))
-vi.mock('@/models/PasswordResetToken', () => ({ PasswordResetToken: { create: vi.fn(), updateMany: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    user: { findUnique: vi.fn() },
+    passwordResetToken: { create: vi.fn(), updateMany: vi.fn() },
+    $transaction: vi.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
+  },
+}))
 vi.mock('@/lib/password', () => ({ hashResetToken: vi.fn() }))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(), clientIp: vi.fn(() => '203.0.113.1') }))
 vi.mock('@/lib/email', async (importOriginal) => {
@@ -30,17 +34,12 @@ describe('POST /auth/forgot-password', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns success when email matches a user', async () => {
-    vi.mocked(User.findOne).mockResolvedValue({
-      _id: 'user-1',
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
       email: 'jane@example.com',
     } as never)
     vi.mocked(hashResetToken).mockReturnValue('hashed-token')
-    vi.mocked(PasswordResetToken.create).mockResolvedValue({
-      userId: 'user-1',
-      tokenHash: 'hashed-token',
-      expiresAt: new Date(Date.now() + 30 * 60_000),
-      used: false,
-    } as never)
+    vi.mocked(prisma.passwordResetToken.create).mockResolvedValue({ id: 'token-1' } as never)
 
     const response = await POST(forgotPasswordRequest({ email: 'jane@example.com' }), undefined as never)
     const json = await response.json()
@@ -51,7 +50,7 @@ describe('POST /auth/forgot-password', () => {
   })
 
   it('returns the same success message when email does NOT match any user (no enumeration)', async () => {
-    vi.mocked(User.findOne).mockResolvedValue(null)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
 
     const response = await POST(forgotPasswordRequest({ email: 'nobody@example.com' }), undefined as never)
     const json = await response.json()
@@ -63,36 +62,32 @@ describe('POST /auth/forgot-password', () => {
 
   it('creates a PasswordResetToken when user exists', async () => {
     const mockUser = {
-      _id: 'user-1',
+      id: 'user-1',
       email: 'jane@example.com',
     }
-    vi.mocked(User.findOne).mockResolvedValue(mockUser as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(mockUser as never)
     vi.mocked(hashResetToken).mockReturnValue('hashed-token')
-    vi.mocked(PasswordResetToken.create).mockResolvedValue({
-      userId: 'user-1',
-      tokenHash: 'hashed-token',
-      used: false,
-    } as never)
+    vi.mocked(prisma.passwordResetToken.create).mockResolvedValue({ id: 'token-1' } as never)
 
     await POST(forgotPasswordRequest({ email: 'jane@example.com' }), undefined as never)
 
-    expect(PasswordResetToken.create).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expect(prisma.passwordResetToken.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
         userId: 'user-1',
         tokenHash: 'hashed-token',
         used: false,
         expiresAt: expect.any(Date),
       }),
-    )
+    })
   })
 
   it('sends a reset email when user exists', async () => {
-    vi.mocked(User.findOne).mockResolvedValue({
-      _id: 'user-1',
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
       email: 'jane@example.com',
     } as never)
     vi.mocked(hashResetToken).mockReturnValue('hashed-token')
-    vi.mocked(PasswordResetToken.create).mockResolvedValue({} as never)
+    vi.mocked(prisma.passwordResetToken.create).mockResolvedValue({ id: 'token-1' } as never)
 
     await POST(forgotPasswordRequest({ email: 'jane@example.com' }), undefined as never)
 
@@ -106,7 +101,7 @@ describe('POST /auth/forgot-password', () => {
   })
 
   it('does NOT send an email when user does not exist', async () => {
-    vi.mocked(User.findOne).mockResolvedValue(null)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
 
     await POST(forgotPasswordRequest({ email: 'nobody@example.com' }), undefined as never)
 
@@ -117,7 +112,7 @@ describe('POST /auth/forgot-password', () => {
     const response = await POST(forgotPasswordRequest({ email: 'not-an-email' }), undefined as never)
 
     expect(response.status).toBe(400)
-    expect(User.findOne).not.toHaveBeenCalled()
+    expect(prisma.user.findUnique).not.toHaveBeenCalled()
   })
 
   it('rejects unknown extra fields (.strict())', async () => {
@@ -143,7 +138,7 @@ describe('POST /auth/forgot-password', () => {
   })
 
   it('applies rate limiting with correct parameters', async () => {
-    vi.mocked(User.findOne).mockResolvedValue(null)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
 
     await POST(forgotPasswordRequest({ email: 'jane@example.com' }), undefined as never)
 
@@ -154,24 +149,24 @@ describe('POST /auth/forgot-password', () => {
   })
 
   it('supersedes any earlier outstanding reset token for the same user', async () => {
-    vi.mocked(User.findOne).mockResolvedValue({ _id: 'user-1', email: 'jane@example.com' } as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'user-1', email: 'jane@example.com' } as never)
     vi.mocked(hashResetToken).mockReturnValue('hashed-token')
-    vi.mocked(PasswordResetToken.create).mockResolvedValue({} as never)
+    vi.mocked(prisma.passwordResetToken.create).mockResolvedValue({ id: 'token-1' } as never)
 
     await POST(forgotPasswordRequest({ email: 'jane@example.com' }), undefined as never)
 
     // Only one reset token per user may stay live — otherwise an older
     // (possibly already forwarded) link remains redeemable.
-    expect(PasswordResetToken.updateMany).toHaveBeenCalledWith(
-      { userId: 'user-1', used: false },
-      { $set: { used: true } },
-    )
+    expect(prisma.passwordResetToken.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', used: false },
+      data: { used: true },
+    })
   })
 
   it('still returns the generic success response when the email was not delivered', async () => {
-    vi.mocked(User.findOne).mockResolvedValue({ _id: 'user-1', email: 'jane@example.com' } as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'user-1', email: 'jane@example.com' } as never)
     vi.mocked(hashResetToken).mockReturnValue('hashed-token')
-    vi.mocked(PasswordResetToken.create).mockResolvedValue({} as never)
+    vi.mocked(prisma.passwordResetToken.create).mockResolvedValue({ id: 'token-1' } as never)
     vi.mocked(sendEmailWithStatus).mockResolvedValue({ status: 'not_configured' } as never)
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -188,46 +183,46 @@ describe('POST /auth/forgot-password', () => {
   })
 
   it('hashes the token before storing (never stores raw token)', async () => {
-    vi.mocked(User.findOne).mockResolvedValue({
-      _id: 'user-1',
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
       email: 'jane@example.com',
     } as never)
     vi.mocked(hashResetToken).mockReturnValue('hashed-token')
-    vi.mocked(PasswordResetToken.create).mockResolvedValue({} as never)
+    vi.mocked(prisma.passwordResetToken.create).mockResolvedValue({ id: 'token-1' } as never)
 
     await POST(forgotPasswordRequest({ email: 'jane@example.com' }), undefined as never)
 
     // Verify hashResetToken was called (token gets hashed)
     expect(hashResetToken).toHaveBeenCalled()
     // Verify stored token is hashed, not raw
-    const createCall = vi.mocked(PasswordResetToken.create).mock.calls[0]
-    expect(createCall[0].tokenHash).toBe('hashed-token')
+    const createCall = vi.mocked(prisma.passwordResetToken.create).mock.calls[0]
+    expect(createCall[0].data.tokenHash).toBe('hashed-token')
   })
 
   it('sets token expiration to 30 minutes from now', async () => {
-    vi.mocked(User.findOne).mockResolvedValue({
-      _id: 'user-1',
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
       email: 'jane@example.com',
     } as never)
     vi.mocked(hashResetToken).mockReturnValue('hashed-token')
-    vi.mocked(PasswordResetToken.create).mockResolvedValue({} as never)
+    vi.mocked(prisma.passwordResetToken.create).mockResolvedValue({ id: 'token-1' } as never)
 
     const before = Date.now()
     await POST(forgotPasswordRequest({ email: 'jane@example.com' }), undefined as never)
     const after = Date.now()
 
-    const createCall = vi.mocked(PasswordResetToken.create).mock.calls[0]
-    const expiresAt = createCall[0].expiresAt.getTime()
+    const createCall = vi.mocked(prisma.passwordResetToken.create).mock.calls[0]
+    const expiresAt = createCall[0].data.expiresAt.getTime()
 
     expect(expiresAt).toBeGreaterThanOrEqual(before + 30 * 60_000)
     expect(expiresAt).toBeLessThanOrEqual(after + 30 * 60_000 + 1000)
   })
 
   it('normalizes email to lowercase before lookup', async () => {
-    vi.mocked(User.findOne).mockResolvedValue(null)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
 
     await POST(forgotPasswordRequest({ email: 'JANE@EXAMPLE.COM' }), undefined as never)
 
-    expect(User.findOne).toHaveBeenCalledWith({ email: 'jane@example.com' })
+    expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { email: 'jane@example.com' } })
   })
 })

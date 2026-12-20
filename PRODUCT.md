@@ -65,10 +65,10 @@ React (Vite) frontend (this repo)
 ↓ REST calls
 Next.js backend (API routes only — no pages)
 ↓
-MongoDB
+PostgreSQL (Prisma)
 
 
-Next.js is used only for backend API routes in this project — it renders no pages of its own, and must not gain any. React/Vite remains the one and only place UI is rendered; the frontend is never moved into Next.js. The backend runs as a persistent Node server (not a serverless/edge deployment), which is what allows `node-cron` to run reminder processing in-process. MongoDB is the database for all persisted data.
+Next.js is used only for backend API routes in this project — it renders no pages of its own, and must not gain any. React/Vite remains the one and only place UI is rendered; the frontend is never moved into Next.js. The backend runs as a persistent Node server (not a serverless/edge deployment), which is what allows reminder processing to run in-process. PostgreSQL, accessed through Prisma, is the database for all persisted data.
 
 ## Route Map
 

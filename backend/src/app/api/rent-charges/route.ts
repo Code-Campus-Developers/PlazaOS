@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { RentCharge } from '@/models/RentCharge'
-import { Lease } from '@/models/Lease'
+import { prisma } from '@/lib/prisma'
 import { ANNUAL_RENT_PERIOD_REGEX, ensureAnnualRentChargeForLease } from '@/lib/annual-rent-charge'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
@@ -20,18 +18,19 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const tenantId = searchParams.get('tenantId')
   if (!tenantId) throw new ApiError('tenantId is required', 400)
 
-  await dbConnect()
-  const lease = await Lease.findOne({ tenantId, status: 'active' }).sort({ startDate: -1 })
+  const lease = await prisma.lease.findFirst({
+    where: { tenantId, status: 'active' },
+    orderBy: { startDate: 'desc' },
+  })
   if (lease) await ensureAnnualRentChargeForLease(lease)
-  const docs = await RentCharge.find({
-    tenantId,
-    status: { $ne: 'paid' },
-    period: { $regex: ANNUAL_RENT_PERIOD_REGEX },
-  }).sort({ dueDate: 1 })
+  const docs = (await prisma.rentCharge.findMany({
+    where: { tenantId, status: { not: 'paid' }, period: { contains: ' to ' } },
+    orderBy: { dueDate: 'asc' },
+  })).filter((charge) => ANNUAL_RENT_PERIOD_REGEX.test(charge.period))
 
   return NextResponse.json({
     data: docs.map((doc) => ({
-      id: doc._id.toString(),
+      id: doc.id,
       period: doc.period,
       amount: doc.amount,
       dueDate: doc.dueDate,

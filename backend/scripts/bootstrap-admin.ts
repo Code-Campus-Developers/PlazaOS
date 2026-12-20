@@ -4,10 +4,8 @@
 // any environment, including production, since it never deletes data.
 // Run with: npm run bootstrap:admin
 import 'dotenv/config'
-import mongoose from 'mongoose'
-import { dbConnect } from '../src/lib/db'
+import { prisma } from '../src/lib/prisma'
 import { hashPassword } from '../src/lib/password'
-import { User } from '../src/models/User'
 
 async function bootstrapAdmin() {
   const email = process.env.ADMIN_EMAIL
@@ -21,30 +19,33 @@ async function bootstrapAdmin() {
     process.exit(1)
   }
 
-  await dbConnect()
-
   const passwordHash = await hashPassword(password)
   const normalizedEmail = email.toLowerCase()
-  await User.findOneAndUpdate(
-    { email: normalizedEmail },
-    {
-      $set: {
-        name: process.env.ADMIN_NAME || 'Admin',
-        email: normalizedEmail,
-        passwordHash,
-        role: 'admin',
-        accountStatus: 'active',
-        mustChangePassword: false,
-      },
+  await prisma.user.upsert({
+    where: { email: normalizedEmail },
+    create: {
+      name: process.env.ADMIN_NAME || 'Admin',
+      email: normalizedEmail,
+      passwordHash,
+      role: 'admin',
+      accountStatus: 'active',
+      mustChangePassword: false,
     },
-    { upsert: true, new: true },
-  )
+    update: {
+      name: process.env.ADMIN_NAME || 'Admin',
+      passwordHash,
+      role: 'admin',
+      accountStatus: 'active',
+      mustChangePassword: false,
+    },
+  })
 
   console.log(`Admin account ready: ${normalizedEmail} (password not logged)`)
-  await mongoose.disconnect()
 }
 
 bootstrapAdmin().catch((err) => {
   console.error(err)
-  process.exit(1)
+  process.exitCode = 1
+}).finally(async () => {
+  await prisma.$disconnect()
 })

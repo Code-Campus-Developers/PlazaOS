@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { CalendarEvent } from '@/models/CalendarEvent'
-import { RentCharge } from '@/models/RentCharge'
+import { prisma } from '@/lib/prisma'
 import { ANNUAL_RENT_PERIOD_REGEX } from '@/lib/annual-rent-charge'
-import { Lease } from '@/models/Lease'
-import { Reminder } from '@/models/Reminder'
-import { Unit } from '@/models/Unit'
-import { User } from '@/models/User'
 import { ApiError } from '@/lib/api-error'
 import { parsePageParams } from '@/lib/list-query'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
@@ -38,52 +32,54 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const sortDir = searchParams.get('sortDir') === 'desc' ? -1 : 1
   const { page, pageSize } = parsePageParams(searchParams)
 
-  await dbConnect()
   const [events, charges, leases, reminders, units] = await Promise.all([
-    CalendarEvent.find({}),
-    RentCharge.find({ status: { $ne: 'paid' }, period: { $regex: ANNUAL_RENT_PERIOD_REGEX } }),
-    Lease.find({ status: 'active' }),
-    Reminder.find({ status: 'scheduled' }),
-    Unit.find({}),
+    prisma.calendarEvent.findMany(),
+    prisma.rentCharge.findMany({ where: { status: { not: 'paid' }, period: { contains: ' to ' } } }),
+    prisma.lease.findMany({ where: { status: 'active' } }),
+    prisma.reminder.findMany({ where: { status: 'scheduled' } }),
+    prisma.unit.findMany({ select: { id: true, unitNumber: true } }),
   ])
 
-  const unitNumberById = new Map(units.map((unit) => [unit._id.toString(), unit.unitNumber]))
-  const tenantIds = Array.from(new Set([...charges, ...leases].map((doc) => doc.tenantId.toString())))
-  const tenants = tenantIds.length ? await User.find({ _id: { $in: tenantIds } }) : []
-  const tenantById = new Map(tenants.map((tenant) => [tenant._id.toString(), tenant]))
+  const annualCharges = charges.filter((charge) => ANNUAL_RENT_PERIOD_REGEX.test(charge.period))
+  const unitNumberById = new Map(units.map((unit) => [unit.id, unit.unitNumber]))
+  const tenantIds = Array.from(new Set([...annualCharges, ...leases].map((doc) => doc.tenantId)))
+  const tenants = tenantIds.length
+    ? await prisma.user.findMany({ where: { id: { in: tenantIds } }, select: { id: true, name: true } })
+    : []
+  const tenantById = new Map(tenants.map((tenant) => [tenant.id, tenant]))
 
   let items: CalendarItem[] = [
     ...events.map((doc) => ({
-      id: doc._id.toString(),
+      id: doc.id,
       title: doc.title,
       type: doc.type as CalendarItem['type'],
       date: doc.date,
       relatedLabel: doc.relatedLabel ?? undefined,
     })),
-    ...charges.map((doc) => {
-      const tenant = tenantById.get(doc.tenantId.toString())
+    ...annualCharges.map((doc) => {
+      const tenant = tenantById.get(doc.tenantId)
       return {
-        id: `rent-charge:${doc._id}`,
+        id: `rent-charge:${doc.id}`,
         title: tenant ? `Rent due — ${tenant.name}` : 'Rent due',
         type: 'rent_due' as const,
         date: doc.dueDate,
-        relatedLabel: unitNumberById.get(doc.unitId.toString()),
-        tenantId: doc.tenantId.toString(),
+        relatedLabel: unitNumberById.get(doc.unitId),
+        tenantId: doc.tenantId,
       }
     }),
     ...leases.map((doc) => {
-      const tenant = tenantById.get(doc.tenantId.toString())
+      const tenant = tenantById.get(doc.tenantId)
       return {
-        id: `lease:${doc._id}`,
+        id: `lease:${doc.id}`,
         title: tenant ? `${tenant.name} lease renewal` : 'Lease renewal',
         type: 'lease_renewal' as const,
         date: doc.endDate,
-        relatedLabel: unitNumberById.get(doc.unitId.toString()),
-        tenantId: doc.tenantId.toString(),
+        relatedLabel: unitNumberById.get(doc.unitId),
+        tenantId: doc.tenantId,
       }
     }),
     ...reminders.map((doc) => ({
-      id: `reminder:${doc._id}`,
+      id: `reminder:${doc.id}`,
       title: doc.title,
       type: 'reminder' as const,
       date: doc.scheduledFor,
@@ -118,13 +114,14 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const parsed = createCalendarEventSchema.safeParse(body)
   if (!parsed.success) throw new ApiError('title, type, and date are required', 400)
 
-  await dbConnect()
-  const doc = await CalendarEvent.create({
-    title: parsed.data.title,
-    type: parsed.data.type,
-    date: parsed.data.date,
-    relatedLabel: parsed.data.relatedLabel,
+  const doc = await prisma.calendarEvent.create({
+    data: {
+      title: parsed.data.title,
+      type: parsed.data.type,
+      date: parsed.data.date,
+      relatedLabel: parsed.data.relatedLabel,
+    },
   })
 
-  return NextResponse.json({ success: true, id: doc._id.toString() })
+  return NextResponse.json({ success: true, id: doc.id })
 })

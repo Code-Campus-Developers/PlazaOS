@@ -1,14 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import mongoose from 'mongoose'
+import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { User } from '@/models/User'
-import { Unit } from '@/models/Unit'
-import { Lease } from '@/models/Lease'
-import { RentCharge } from '@/models/RentCharge'
+import { prisma } from '@/lib/prisma'
 import { ANNUAL_RENT_PERIOD_REGEX, createAnnualRentChargeForLease } from '@/lib/annual-rent-charge'
 import { ApiError } from '@/lib/api-error'
-import { escapeRegex, parsePageParams } from '@/lib/list-query'
+import { parsePageParams } from '@/lib/list-query'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 import {
   deliverInvitationEmail,
@@ -29,13 +25,17 @@ function deriveRentStatus(charges: { status: string }[]): 'paid' | 'due' | 'over
   return 'paid'
 }
 
-function toPublicTenant(user: any, lease: any, rentStatus: 'paid' | 'due' | 'overdue') {
+function toPublicTenant(
+  user: { id: string; name: string; email: string; phone: string | null; unitId: string | null; unitNumber: string | null; status: string; accountStatus: string; mustChangePassword: boolean },
+  lease: { startDate: string; endDate: string; rentAmount: number } | null,
+  rentStatus: 'paid' | 'due' | 'overdue',
+) {
   return {
-    id: user._id.toString(),
+    id: user.id,
     name: user.name,
     email: user.email,
     phone: user.phone,
-    unitId: user.unitId ? user.unitId.toString() : undefined,
+    unitId: user.unitId ?? undefined,
     unitNumber: user.unitNumber,
     leaseStart: lease?.startDate,
     leaseEnd: lease?.endDate,
@@ -50,7 +50,7 @@ function toPublicTenant(user: any, lease: any, rentStatus: 'paid' | 'due' | 'ove
 const TENANT_SORT_FIELDS = ['name', 'unitNumber', 'leaseEnd', 'rentStatus'] as const
 
 // §4's list-endpoint contract. Lease/RentCharge data lives in separate
-// collections from `User`, so this fetches the (small, per-plaza) matching
+// tables from `User`, so this fetches the (small, per-plaza) matching
 // tenant set plus their leases/rent charges and joins/filters/sorts/paginates
 // in memory — see BACKEND_BUILD_PLAN.md §4 ("a plaza's data volume doesn't
 // need Atlas Search").
@@ -68,41 +68,44 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     throw new ApiError(`Invalid sortBy: ${sortBy}`, 400)
   }
 
-  await dbConnect()
-  const userFilter: Record<string, unknown> = { role: 'tenant' }
+  const userFilter: Prisma.UserWhereInput = { role: 'tenant' }
   if (search) {
-    const regex = { $regex: escapeRegex(search), $options: 'i' }
-    userFilter.$or = [{ name: regex }, { email: regex }]
+    userFilter.OR = [
+      { name: { contains: search, mode: 'insensitive' } },
+      { email: { contains: search, mode: 'insensitive' } },
+    ]
   }
   if (accountStatus && accountStatus !== 'all') userFilter.accountStatus = accountStatus
 
-  const users = await User.find(userFilter)
-  const userIds = users.map((user) => user._id)
+  const users = await prisma.user.findMany({ where: userFilter })
+  const userIds = users.map((user) => user.id)
 
   const [leases, charges] = await Promise.all([
-    Lease.find({ tenantId: { $in: userIds }, status: 'active' }).sort({ startDate: -1 }),
-    RentCharge.find({
-      tenantId: { $in: userIds },
-      status: { $in: ['due', 'overdue'] },
-      period: { $regex: ANNUAL_RENT_PERIOD_REGEX },
+    prisma.lease.findMany({ where: { tenantId: { in: userIds }, status: 'active' }, orderBy: { startDate: 'desc' } }),
+    prisma.rentCharge.findMany({
+      where: {
+        tenantId: { in: userIds },
+        status: { in: ['due', 'overdue'] },
+        period: { contains: ' to ' },
+      },
     }),
   ])
 
-  const leaseByTenant = new Map<string, any>()
+  const leaseByTenant = new Map<string, (typeof leases)[number]>()
   for (const lease of leases) {
-    const key = lease.tenantId.toString()
+    const key = lease.tenantId
     if (!leaseByTenant.has(key)) leaseByTenant.set(key, lease)
   }
   const chargesByTenant = new Map<string, { status: string }[]>()
-  for (const charge of charges) {
-    const key = charge.tenantId.toString()
+  for (const charge of charges.filter((item) => ANNUAL_RENT_PERIOD_REGEX.test(item.period))) {
+    const key = charge.tenantId
     const list = chargesByTenant.get(key) ?? []
     list.push({ status: charge.status })
     chargesByTenant.set(key, list)
   }
 
   let tenants = users.map((user) => {
-    const key = user._id.toString()
+    const key = user.id
     const derivedRentStatus = deriveRentStatus(chargesByTenant.get(key) ?? [])
     return toPublicTenant(user, leaseByTenant.get(key), derivedRentStatus)
   })
@@ -156,20 +159,16 @@ function rentDueDayFrom(leaseStart: string): number {
 // Tenant creation + unit assignment + lease creation must never partially
 // succeed (e.g. a tenant created but the unit left vacant, or a unit marked
 // occupied with no lease) — see BACKEND_BUILD_PLAN.md §5/§14. This requires a
-// MongoDB deployment that supports transactions (a replica set — the default
-// for MongoDB Atlas/Railway-hosted MongoDB, but NOT a bare standalone `mongod`).
+// PostgreSQL transaction guarantees keep this write atomic.
 export const POST = withErrorHandling(async (request: NextRequest) => {
   const auth = requireRole(request, 'admin')
   const body = await request.json().catch(() => null)
   const parsed = createTenantSchema.safeParse(body)
   if (!parsed.success) throw new ApiError('name, email, phone, unitId, leaseStart, leaseEnd, and yearly rent are required', 400)
 
-  await dbConnect()
   const email = parsed.data.email.toLowerCase()
 
-  const session = await mongoose.startSession()
-  let created:
-    | {
+  let created: {
         tenantId: string
         unitId: string
         unitNumber: string
@@ -179,78 +178,73 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
         invitationId: string
         expiresAt: Date
       }
-    | undefined
 
   try {
-    await session.withTransaction(async () => {
-      const unit = await Unit.findById(parsed.data.unitId).session(session)
+    created = await prisma.$transaction(async (tx) => {
+      const unit = await tx.unit.findUnique({ where: { id: parsed.data.unitId } })
       if (!unit) throw new ApiError('Unit not found', 404)
       if (unit.status !== 'vacant') throw new ApiError('Unit is not vacant', 409)
 
-      const existing = await User.findOne({ email }).session(session)
+      const existing = await tx.user.findUnique({ where: { email } })
       if (existing) throw new ApiError('A user with this email already exists', 409)
 
       // The tenant is created WITHOUT a password: they choose their own via
       // the invitation link. There is no temp password, and no password is
       // ever known to the administrator.
-      const [tenant] = await User.create(
-        [
-          {
+      const tenant = await tx.user.create({
+        data: {
             name: parsed.data.name,
             email,
             role: 'tenant',
             phone: parsed.data.phone,
-            unitId: unit._id,
+            unitId: unit.id,
             unitNumber: unit.unitNumber,
             status: 'active',
             accountStatus: 'pending',
             mustChangePassword: true,
-          },
-        ],
-        { session },
-      )
+        },
+      })
 
-      unit.status = 'occupied'
-      unit.tenantId = tenant._id
-      unit.tenantName = tenant.name
-      await unit.save({ session })
+      const assigned = await tx.unit.updateMany({
+        where: { id: unit.id, status: 'vacant', tenantId: null },
+        data: { status: 'occupied', tenantId: tenant.id, tenantName: tenant.name },
+      })
+      if (assigned.count !== 1) throw new ApiError('Unit is no longer vacant', 409)
 
       // A new Lease is always created, never overwriting a prior one — lease
       // history is preserved per tenant/unit (see BACKEND_BUILD_PLAN.md §14).
-      const [lease] = await Lease.create(
-        [
-          {
-            tenantId: tenant._id,
-            unitId: unit._id,
+      const lease = await tx.lease.create({
+        data: {
+            tenantId: tenant.id,
+            unitId: unit.id,
             startDate: parsed.data.leaseStart,
             endDate: parsed.data.leaseEnd,
             rentAmount: parsed.data.monthlyRent,
             rentDueDay: rentDueDayFrom(parsed.data.leaseStart),
             status: 'active',
-          },
-        ],
-        { session },
-      )
-      await createAnnualRentChargeForLease(lease, new Date(), session)
+        },
+      })
+      await createAnnualRentChargeForLease(lease, new Date(), tx)
 
-      const invitation = await issueAccountInvitation(tenant._id, auth.sub, session)
+      const invitation = await issueAccountInvitation(tenant.id, auth.sub, tx)
 
-      created = {
-        tenantId: tenant._id.toString(),
-        unitId: unit._id.toString(),
+      return {
+        tenantId: tenant.id,
+        unitId: unit.id,
         unitNumber: unit.unitNumber,
-        leaseId: lease._id.toString(),
+        leaseId: lease.id,
         name: tenant.name,
         rawToken: invitation.rawToken,
         invitationId: invitation.invitationId,
         expiresAt: invitation.expiresAt,
       }
     })
-  } finally {
-    await session.endSession()
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+      throw new ApiError('A user with this email already exists', 409)
+    }
+    throw error
   }
-
-  if (!created) throw new ApiError('Failed to create tenant', 500)
 
   // The email goes out after the transaction commits — network I/O must never
   // happen inside a transaction. The raw token is used here and then dropped;

@@ -2,14 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { PATCH } from '@/app/api/tenants/[id]/route'
 import { signToken } from '@/lib/jwt'
-import { User } from '@/models/User'
-import { Lease } from '@/models/Lease'
-import { RentCharge } from '@/models/RentCharge'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/User', () => ({ User: { findOne: vi.fn() } }))
-vi.mock('@/models/Lease', () => ({ Lease: { findOne: vi.fn() } }))
-vi.mock('@/models/RentCharge', () => ({ RentCharge: { find: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    user: { findFirst: vi.fn(), update: vi.fn() },
+    lease: { findFirst: vi.fn() },
+    rentCharge: { findMany: vi.fn() },
+    $transaction: vi.fn(),
+  },
+}))
 
 function adminRequest() {
   const token = signToken({ sub: 'admin-1', role: 'admin' })
@@ -23,17 +25,22 @@ function adminRequest() {
 describe('PATCH /tenants/:id deactivation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(RentCharge.find).mockResolvedValue([] as never)
-    vi.mocked(Lease.findOne).mockReturnValue({ sort: vi.fn().mockResolvedValue(null) } as never)
+    vi.mocked(prisma.rentCharge.findMany).mockResolvedValue([])
+    vi.mocked(prisma.lease.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.$transaction).mockImplementation(async (callback: any) =>
+      callback({ user: { update: prisma.user.update }, lease: { update: prisma.lease.update } }),
+    )
   })
 
   it('marks a tenant inactive while preserving their account', async () => {
-    const save = vi.fn().mockResolvedValue(undefined)
-    const user = { _id: 'tenant-1', role: 'tenant', status: 'active', save }
-    vi.mocked(User.findOne).mockResolvedValue(user as never)
+    const user = { id: 'tenant-1', role: 'tenant', status: 'active' }
+    vi.mocked(prisma.user.findFirst).mockResolvedValue(user as never)
+    vi.mocked(prisma.user.update).mockResolvedValue({ ...user, status: 'inactive' } as never)
     const response = await PATCH(adminRequest(), { params: Promise.resolve({ id: 'tenant-1' }) })
     expect(response.status).toBe(200)
-    expect(user.status).toBe('inactive')
-    expect(save).toHaveBeenCalledOnce()
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'tenant-1' },
+      data: { status: 'inactive' },
+    })
   })
 })

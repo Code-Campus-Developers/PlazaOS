@@ -1,6 +1,4 @@
-import { RentCharge } from '@/models/RentCharge'
-import { Reminder } from '@/models/Reminder'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { formatAmount } from './currency'
 import { ANNUAL_RENT_PERIOD_REGEX } from './annual-rent-charge'
 
@@ -15,39 +13,36 @@ interface CreateRentRemindersResult {
 export async function createAutomaticRentReminders(now: Date = new Date()): Promise<CreateRentRemindersResult> {
   const today = now.toISOString().slice(0, 10)
 
-  // A charge already has an automatic reminder (in any status) once its id
-  // shows up here — the sparse unique index on Reminder.sourceRentChargeId is
-  // the actual race-safety guarantee, this query is just to avoid redundant work.
-  const alreadyReminded = await Reminder.distinct('sourceRentChargeId', { sourceRentChargeId: { $exists: true } })
-
-  const charges = await RentCharge.find({
-    status: { $in: ['due', 'overdue'] },
-    period: { $regex: ANNUAL_RENT_PERIOD_REGEX },
-    _id: { $nin: alreadyReminded },
+  const charges = await prisma.rentCharge.findMany({
+    where: {
+      status: { in: ['due', 'overdue'] },
+      period: { contains: ' to ' },
+      reminder: null,
+    },
   })
 
   let created = 0
-  for (const charge of charges) {
-    const tenant = await User.findById(charge.tenantId).select('name').lean()
+  for (const charge of charges.filter((item) => ANNUAL_RENT_PERIOD_REGEX.test(item.period))) {
+    const tenant = await prisma.user.findUnique({ where: { id: charge.tenantId }, select: { name: true } })
     if (!tenant) continue
 
     try {
-      await Reminder.create({
-        title: charge.status === 'overdue' ? 'Rent overdue' : 'Rent due',
-        message: `Your rent of ${formatAmount(charge.amount)} for period ${charge.period} is ${charge.status} (due ${charge.dueDate}).`,
-        type: 'automatic',
-        target: 'tenant',
-        targetTenantIds: [charge.tenantId],
-        targetLabel: tenant.name,
-        scheduledFor: today,
-        status: 'scheduled',
-        sourceRentChargeId: charge._id,
+      await prisma.reminder.create({
+        data: {
+          title: charge.status === 'overdue' ? 'Rent overdue' : 'Rent due',
+          message: `Your rent of ${formatAmount(charge.amount)} for period ${charge.period} is ${charge.status} (due ${charge.dueDate}).`,
+          type: 'automatic',
+          target: 'tenant',
+          targetLabel: tenant.name,
+          scheduledFor: today,
+          status: 'scheduled',
+          sourceRentChargeId: charge.id,
+          targets: { create: { tenantId: charge.tenantId } },
+        },
       })
       created++
     } catch (err) {
-      // Duplicate-key race (unique sparse index) — another concurrent run
-      // already created this charge's reminder; safe to ignore.
-      if (!(err instanceof Error) || !err.message.includes('duplicate key')) throw err
+      if (typeof err !== 'object' || err === null || !('code' in err) || err.code !== 'P2002') throw err
     }
   }
 

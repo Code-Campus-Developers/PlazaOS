@@ -2,11 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { DELETE } from '@/app/api/units/[id]/route'
 import { signToken } from '@/lib/jwt'
-import { Unit } from '@/models/Unit'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/Unit', () => ({ Unit: { findById: vi.fn(), deleteOne: vi.fn() } }))
-vi.mock('@/models/Lease', () => ({ Lease: { countDocuments: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    unit: { findUnique: vi.fn(), deleteMany: vi.fn() },
+    user: { count: vi.fn() },
+    lease: { count: vi.fn() },
+    rentCharge: { count: vi.fn() },
+    payment: { count: vi.fn() },
+    maintenanceRequest: { count: vi.fn() },
+  },
+}))
 
 function adminRequest(id = 'unit-1') {
   const token = signToken({ sub: 'admin-1', role: 'admin' })
@@ -16,15 +23,21 @@ function adminRequest(id = 'unit-1') {
 describe('DELETE /units/:id', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(Unit.deleteOne).mockResolvedValue({ deletedCount: 1 } as never)
+    vi.mocked(prisma.unit.deleteMany).mockResolvedValue({ count: 1 })
+    vi.mocked(prisma.user.count).mockResolvedValue(0)
+    vi.mocked(prisma.lease.count).mockResolvedValue(0)
+    vi.mocked(prisma.rentCharge.count).mockResolvedValue(0)
+    vi.mocked(prisma.payment.count).mockResolvedValue(0)
+    vi.mocked(prisma.maintenanceRequest.count).mockResolvedValue(0)
   })
 
   it('deletes an eligible vacant unit for admin', async () => {
-    vi.mocked(Unit.findById).mockResolvedValue({ _id: 'unit-1', tenantId: undefined } as never)
-    const { Lease } = await import('@/models/Lease')
-    ;(Lease as any).countDocuments.mockResolvedValue(0 as never)
+    vi.mocked(prisma.unit.findUnique).mockResolvedValue({ id: 'unit-1', status: 'vacant', tenantId: null } as never)
     const res = await DELETE(adminRequest(), { params: Promise.resolve({ id: 'unit-1' }) })
     expect(res.status).toBe(200)
+    expect(prisma.unit.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'unit-1', status: 'vacant', tenantId: null },
+    })
   })
 
   it('rejects unauthenticated', async () => {
@@ -41,27 +54,26 @@ describe('DELETE /units/:id', () => {
   })
 
   it('returns 404 for missing unit', async () => {
-    vi.mocked(Unit.findById).mockResolvedValue(null as never)
+    vi.mocked(prisma.unit.findUnique).mockResolvedValue(null as never)
     const res = await DELETE(adminRequest(), { params: Promise.resolve({ id: 'nope' }) })
     expect(res.status).toBe(404)
   })
 
   it('returns 409 for occupied unit', async () => {
-    vi.mocked(Unit.findById).mockResolvedValue({ _id: 'unit-1', tenantId: 'tenant-1' } as never)
+    vi.mocked(prisma.unit.findUnique).mockResolvedValue({ id: 'unit-1', status: 'occupied', tenantId: 'tenant-1' } as never)
     const res = await DELETE(adminRequest(), { params: Promise.resolve({ id: 'unit-1' }) })
     expect(res.status).toBe(409)
   })
 
   it('returns 409 when linked leases exist', async () => {
-    vi.mocked(Unit.findById).mockResolvedValue({ _id: 'unit-1', tenantId: undefined } as never)
-    const { Lease } = await import('@/models/Lease')
-    ;(Lease as any).countDocuments.mockResolvedValue(1 as never)
+    vi.mocked(prisma.unit.findUnique).mockResolvedValue({ id: 'unit-1', status: 'vacant', tenantId: null } as never)
+    vi.mocked(prisma.lease.count).mockResolvedValue(1)
     const res = await DELETE(adminRequest(), { params: Promise.resolve({ id: 'unit-1' }) })
     expect(res.status).toBe(409)
   })
 
   it('handles database errors safely', async () => {
-    vi.mocked(Unit.findById).mockRejectedValue(new Error('db down') as never)
+    vi.mocked(prisma.unit.findUnique).mockRejectedValue(new Error('db down') as never)
     const res = await DELETE(adminRequest(), { params: Promise.resolve({ id: 'unit-1' }) })
     expect(res.status).toBeGreaterThanOrEqual(400)
   })

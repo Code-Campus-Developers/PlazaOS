@@ -2,10 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/admin/notifications/[id]/read/route'
 import { signToken } from '@/lib/jwt'
-import { Notification } from '@/models/Notification'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/Notification', () => ({ Notification: { findOne: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { notification: { updateMany: vi.fn() } } }))
 
 function adminRequest(sub = 'admin-1') {
   const token = signToken({ sub, role: 'admin' })
@@ -19,31 +18,30 @@ describe('POST /admin/notifications/:id/read', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns 404 when the notification does not exist or belong to this admin/broadcast', async () => {
-    vi.mocked(Notification.findOne).mockResolvedValue(null as never)
+    vi.mocked(prisma.notification.updateMany).mockResolvedValue({ count: 0 })
     const response = await POST(adminRequest(), { params: Promise.resolve({ id: 'notif-1' }) })
     expect(response.status).toBe(404)
   })
 
   it('scopes the lookup to audience:admin and (broadcast OR this admin)', async () => {
-    vi.mocked(Notification.findOne).mockResolvedValue(null as never)
+    vi.mocked(prisma.notification.updateMany).mockResolvedValue({ count: 0 })
     await POST(adminRequest('admin-1'), { params: Promise.resolve({ id: 'notif-1' }) })
 
-    expect(Notification.findOne).toHaveBeenCalledWith({
-      _id: 'notif-1',
-      audience: 'admin',
-      $or: [{ recipientId: null }, { recipientId: 'admin-1' }],
+    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+      where: { id: 'notif-1', audience: 'admin', OR: [{ recipientId: null }, { recipientId: 'admin-1' }] },
+      data: { read: true },
     })
   })
 
   it('marks the notification read', async () => {
-    const doc = { read: false, save: vi.fn().mockResolvedValue(undefined) }
-    vi.mocked(Notification.findOne).mockResolvedValue(doc as never)
+    vi.mocked(prisma.notification.updateMany).mockResolvedValue({ count: 1 })
 
     const response = await POST(adminRequest(), { params: Promise.resolve({ id: 'notif-1' }) })
 
     expect(response.status).toBe(200)
-    expect(doc.read).toBe(true)
-    expect(doc.save).toHaveBeenCalledOnce()
+    expect(prisma.notification.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: { read: true },
+    }))
   })
 
   it('rejects a tenant-role token with 403', async () => {

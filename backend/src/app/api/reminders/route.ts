@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { Reminder } from '@/models/Reminder'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
-import { escapeRegex, parsePageParams } from '@/lib/list-query'
+import { parsePageParams } from '@/lib/list-query'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
 
 function toPublicReminder(doc: any) {
   return {
-    id: doc._id.toString(),
+    id: doc.id,
     title: doc.title,
     message: doc.message,
     type: doc.type,
@@ -34,26 +33,29 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const status = searchParams.get('status')
   const type = searchParams.get('type')
   const sortBy = searchParams.get('sortBy') ?? 'scheduledFor'
-  const sortDir = searchParams.get('sortDir') === 'desc' ? -1 : 1
+  const sortDir = searchParams.get('sortDir') === 'desc' ? 'desc' : 'asc'
   const { page, pageSize } = parsePageParams(searchParams)
 
   if (!SORT_FIELDS.includes(sortBy as (typeof SORT_FIELDS)[number])) throw new ApiError(`Invalid sortBy: ${sortBy}`, 400)
 
-  await dbConnect()
-  const filter: Record<string, unknown> = {}
+  const where: Prisma.ReminderWhereInput = {}
   if (search) {
-    const regex = { $regex: escapeRegex(search), $options: 'i' }
-    filter.$or = [{ title: regex }, { targetLabel: regex }]
+    where.OR = [
+      { title: { contains: search, mode: 'insensitive' } },
+      { targetLabel: { contains: search, mode: 'insensitive' } },
+    ]
   }
-  if (status && status !== 'all') filter.status = status
-  if (type && type !== 'all') filter.type = type
+  if (status && status !== 'all') where.status = status
+  if (type && type !== 'all') where.type = type
 
   const [docs, total] = await Promise.all([
-    Reminder.find(filter)
-      .sort({ [sortBy]: sortDir })
-      .skip((page - 1) * pageSize)
-      .limit(pageSize),
-    Reminder.countDocuments(filter),
+    prisma.reminder.findMany({
+      where,
+      orderBy: { [sortBy as (typeof SORT_FIELDS)[number]]: sortDir },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.reminder.count({ where }),
   ])
 
   return NextResponse.json({ data: docs.map(toPublicReminder), total, page, pageSize })
@@ -89,32 +91,35 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const parsed = createReminderSchema.safeParse(body)
   if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? 'Invalid reminder', 400)
 
-  await dbConnect()
-
   let targetTenantIds: string[] = []
   let targetLabel = 'All tenants'
   if (parsed.data.target === 'tenant') {
-    const tenant = await User.findOne({ _id: parsed.data.tenantId, role: 'tenant' })
+    const tenant = await prisma.user.findFirst({ where: { id: parsed.data.tenantId, role: 'tenant' } })
     if (!tenant) throw new ApiError('Tenant not found', 404)
-    targetTenantIds = [tenant._id.toString()]
+    targetTenantIds = [tenant.id]
     targetLabel = tenant.name
   } else if (parsed.data.target === 'group') {
-    const tenants = await User.find({ _id: { $in: parsed.data.groupTenantIds }, role: 'tenant' })
+    const tenants = await prisma.user.findMany({
+      where: { id: { in: parsed.data.groupTenantIds }, role: 'tenant' },
+      select: { id: true, name: true },
+    })
     if (tenants.length === 0) throw new ApiError('No matching tenants found', 404)
-    targetTenantIds = tenants.map((tenant) => tenant._id.toString())
+    targetTenantIds = tenants.map((tenant) => tenant.id)
     targetLabel = `${tenants.length} tenant${tenants.length === 1 ? '' : 's'}`
   }
 
-  const doc = await Reminder.create({
-    title: parsed.data.title,
-    message: parsed.data.message,
-    type: 'manual',
-    target: parsed.data.target,
-    targetTenantIds,
-    targetLabel,
-    scheduledFor: parsed.data.scheduledFor,
-    status: 'scheduled',
+  const doc = await prisma.reminder.create({
+    data: {
+      title: parsed.data.title,
+      message: parsed.data.message,
+      type: 'manual',
+      target: parsed.data.target,
+      targetLabel,
+      scheduledFor: parsed.data.scheduledFor,
+      status: 'scheduled',
+      targets: { create: [...new Set(targetTenantIds)].map((tenantId) => ({ tenantId })) },
+    },
   })
 
-  return NextResponse.json({ success: true, id: doc._id.toString() })
+  return NextResponse.json({ success: true, id: doc.id })
 })

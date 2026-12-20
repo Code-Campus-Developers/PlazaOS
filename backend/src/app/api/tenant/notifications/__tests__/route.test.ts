@@ -2,10 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/tenant/notifications/route'
 import { signToken } from '@/lib/jwt'
-import { Notification } from '@/models/Notification'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/Notification', () => ({ Notification: { find: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { notification: { findMany: vi.fn() } } }))
 
 function tenantRequest(sub = 'tenant-1') {
   const token = signToken({ sub, role: 'tenant' })
@@ -16,20 +15,20 @@ describe('GET /tenant/notifications', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('scopes strictly to this tenant (audience:tenant AND recipientId:self)', async () => {
-    const sort = vi.fn().mockResolvedValue([])
-    vi.mocked(Notification.find).mockReturnValue({ sort } as never)
+    vi.mocked(prisma.notification.findMany).mockResolvedValue([])
 
     await GET(tenantRequest('tenant-1'), undefined as never)
 
-    expect(Notification.find).toHaveBeenCalledWith({ audience: 'tenant', recipientId: 'tenant-1' })
-    expect(sort).toHaveBeenCalledWith({ date: -1 })
+    expect(prisma.notification.findMany).toHaveBeenCalledWith({
+      where: { audience: 'tenant', recipientId: 'tenant-1' },
+      orderBy: { date: 'desc' },
+    })
   })
 
   it('returns the mapped notification list', async () => {
-    const sort = vi.fn().mockResolvedValue([
-      { _id: 'notif-1', type: 'payment', title: 'Payment received', body: 'Body', date: '2026-08-01', read: false },
-    ])
-    vi.mocked(Notification.find).mockReturnValue({ sort } as never)
+    vi.mocked(prisma.notification.findMany).mockResolvedValue([
+      { id: 'notif-1', type: 'payment', title: 'Payment received', body: 'Body', date: '2026-08-01', read: false },
+    ] as never)
 
     const response = await GET(tenantRequest(), undefined as never)
     const json = await response.json()

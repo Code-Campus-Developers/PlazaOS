@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { AccountInvitation } from '@/models/AccountInvitation'
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
 import {
   buildInvitationUrl,
   deliverInvitationEmail,
@@ -8,8 +9,10 @@ import {
 } from '@/lib/account-invitation'
 import { sendEmailWithStatus } from '@/lib/email'
 
-vi.mock('@/models/AccountInvitation', () => ({
-  AccountInvitation: { updateMany: vi.fn(), create: vi.fn(), updateOne: vi.fn() },
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    accountInvitation: { updateMany: vi.fn(), create: vi.fn(), update: vi.fn() },
+  },
 }))
 vi.mock('@/lib/email', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/email')>()
@@ -31,43 +34,47 @@ describe('buildInvitationUrl', () => {
 describe('issueAccountInvitation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(AccountInvitation.updateMany).mockResolvedValue({} as never)
-    vi.mocked(AccountInvitation.create).mockResolvedValue([{ _id: 'invitation-1' }] as never)
+    vi.mocked(prisma.accountInvitation.updateMany).mockResolvedValue({ count: 1 })
+    vi.mocked(prisma.accountInvitation.create).mockResolvedValue({ id: 'invitation-1' } as never)
   })
 
   it('marks the previous invitations used before creating the new one', async () => {
     await issueAccountInvitation('user-1', 'admin-1')
 
-    expect(AccountInvitation.updateMany).toHaveBeenCalledWith(
-      { userId: 'user-1', used: false },
-      { $set: { used: true } },
-      {},
-    )
-    expect(AccountInvitation.create).toHaveBeenCalledWith(
-      [expect.objectContaining({ userId: 'user-1', used: false, invitedBy: 'admin-1' })],
-      {},
-    )
+    expect(prisma.accountInvitation.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', used: false },
+      data: { used: true },
+    })
+    expect(prisma.accountInvitation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: 'user-1', used: false, invitedBy: 'admin-1' }),
+    })
   })
 
   it('never returns or stores the raw token', async () => {
     const invitation = await issueAccountInvitation('user-1', 'admin-1')
 
     expect(invitation.rawToken).toMatch(/^[0-9a-f]{64}$/)
-    const [createArg] = vi.mocked(AccountInvitation.create).mock.calls[0]
-    expect(createArg[0].tokenHash).not.toBe(invitation.rawToken)
-    expect(createArg[0].tokenHash).toMatch(/^[0-9a-f]{64}$/)
+    const createArg = vi.mocked(prisma.accountInvitation.create).mock.calls[0][0]
+    expect(createArg.data.tokenHash).not.toBe(invitation.rawToken)
+    expect(createArg.data.tokenHash).toMatch(/^[0-9a-f]{64}$/)
   })
 
   it('passes the session through so the supersede and the create commit together', async () => {
-    const session = { id: 'session-1' } as never
-    await issueAccountInvitation('user-1', 'admin-1', session)
+    const tx = {
+      accountInvitation: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        create: vi.fn().mockResolvedValue({ id: 'invitation-1' }),
+      },
+    }
+    await issueAccountInvitation('user-1', 'admin-1', tx as unknown as Prisma.TransactionClient)
 
-    expect(AccountInvitation.updateMany).toHaveBeenCalledWith(
-      { userId: 'user-1', used: false },
-      { $set: { used: true } },
-      { session },
-    )
-    expect(AccountInvitation.create).toHaveBeenCalledWith(expect.any(Array), { session })
+    expect(tx.accountInvitation.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', used: false },
+      data: { used: true },
+    })
+    expect(tx.accountInvitation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: 'user-1', used: false }),
+    })
   })
 })
 
@@ -77,11 +84,10 @@ describe('invalidateOutstandingInvitations', () => {
   it('marks every outstanding invitation for the user as used', async () => {
     await invalidateOutstandingInvitations('user-1')
 
-    expect(AccountInvitation.updateMany).toHaveBeenCalledWith(
-      { userId: 'user-1', used: false },
-      { $set: { used: true } },
-      {},
-    )
+    expect(prisma.accountInvitation.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1', used: false },
+      data: { used: true },
+    })
   })
 })
 

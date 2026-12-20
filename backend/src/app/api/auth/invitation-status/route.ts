@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { AccountInvitation } from '@/models/AccountInvitation'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { hashResetToken } from '@/lib/password'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, OPTIONS as corsOptions } from '@/lib/route-handler'
@@ -44,9 +42,8 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
 
   rateLimit(`invitation-status:ip:${clientIp(request)}`, 30, 15 * 60_000)
 
-  await dbConnect()
   const tokenHash = hashResetToken(token)
-  const invitation = await AccountInvitation.findOne({ tokenHash }).lean()
+  const invitation = await prisma.accountInvitation.findUnique({ where: { tokenHash } })
   if (!invitation) {
     return NextResponse.json<InvitationStatusResponse>({ valid: false, reason: 'invalid' })
   }
@@ -57,7 +54,10 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     return NextResponse.json<InvitationStatusResponse>({ valid: false, reason: 'expired' })
   }
 
-  const user = await User.findById(invitation.userId).select('email accountStatus status').lean()
+  const user = await prisma.user.findUnique({
+    where: { id: invitation.userId },
+    select: { email: true, accountStatus: true, status: true },
+  })
   if (!user || user.accountStatus !== 'pending' || user.status !== 'active') {
     return NextResponse.json<InvitationStatusResponse>({ valid: false, reason: 'used' })
   }

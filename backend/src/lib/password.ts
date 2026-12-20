@@ -18,7 +18,7 @@ export function verifyPassword(plain: string, hash: string): Promise<boolean> {
  *
  * Reset tokens are high-entropy random strings, not user-chosen passwords, so
  * bcrypt's adaptive cost is unnecessary overhead. SHA-256 is fast, deterministic,
- * and produces a fixed-length digest that can be looked up directly in MongoDB.
+ * and produces a fixed-length digest that can be looked up directly in the database.
  */
 export function hashResetToken(token: string): string {
   return createHash('sha256').update(token, 'utf8').digest('hex')

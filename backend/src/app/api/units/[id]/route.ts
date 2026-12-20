@@ -1,26 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { Unit as UnitRecord } from '@prisma/client'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { Unit } from '@/models/Unit'
-import { User } from '@/models/User'
-import { Lease } from '@/models/Lease'
-import { RentCharge } from '@/models/RentCharge'
-import { Payment } from '@/models/Payment'
-import { MaintenanceRequest } from '@/models/MaintenanceRequest'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
 
-function toPublicUnit(doc: any) {
+function toPublicUnit(doc: UnitRecord) {
   return {
-    id: doc._id.toString(),
+    id: doc.id,
     unitNumber: doc.unitNumber,
     floor: doc.floor,
     sizeSqft: doc.sizeSqft,
     monthlyRent: doc.monthlyRent,
     status: doc.status,
-    tenantId: doc.tenantId ? doc.tenantId.toString() : undefined,
+    tenantId: doc.tenantId ?? undefined,
     tenantName: doc.tenantName ?? undefined,
   }
 }
@@ -28,8 +23,7 @@ function toPublicUnit(doc: any) {
 export const GET = withErrorHandling(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   requireRole(request, 'admin')
   const { id } = await params
-  await dbConnect()
-  const doc = await Unit.findById(id).catch(() => null)
+  const doc = await prisma.unit.findUnique({ where: { id } })
   if (!doc) throw new ApiError('Unit not found', 404)
   return NextResponse.json(toPublicUnit(doc))
 })
@@ -37,30 +31,31 @@ export const GET = withErrorHandling(async (request: NextRequest, { params }: { 
 export const DELETE = withErrorHandling(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   requireRole(request, 'admin')
   const { id } = await params
-  await dbConnect()
-  const unit = await Unit.findById(id).catch(() => null)
+  const unit = await prisma.unit.findUnique({ where: { id } })
   if (!unit) throw new ApiError('Unit not found', 404)
   if (unit.status !== 'vacant' || unit.tenantId) {
     throw new ApiError('Only vacant, unassigned units can be deleted', 409)
   }
 
   const [tenantCount, leaseCount, rentChargeCount, paymentCount, maintenanceCount] = await Promise.all([
-    User.countDocuments({ role: 'tenant', unitId: unit._id }),
-    Lease.countDocuments({ unitId: unit._id }),
-    RentCharge.countDocuments({ unitId: unit._id }),
-    Payment.countDocuments({ unitId: unit._id }),
-    MaintenanceRequest.countDocuments({ unitId: unit._id }),
+    prisma.user.count({ where: { role: 'tenant', unitId: unit.id } }),
+    prisma.lease.count({ where: { unitId: unit.id } }),
+    prisma.rentCharge.count({ where: { unitId: unit.id } }),
+    prisma.payment.count({ where: { unitId: unit.id } }),
+    prisma.maintenanceRequest.count({ where: { unitId: unit.id } }),
   ])
   if (tenantCount + leaseCount + rentChargeCount + paymentCount + maintenanceCount > 0) {
     throw new ApiError('This unit has tenant or financial history and cannot be deleted', 409)
   }
 
-  const deletion = await Unit.deleteOne({
-    _id: unit._id,
-    status: 'vacant',
-    tenantId: { $in: [null] },
+  const deletion = await prisma.unit.deleteMany({
+    where: {
+      id: unit.id,
+      status: 'vacant',
+      tenantId: null,
+    },
   })
-  if (deletion.deletedCount !== 1) {
+  if (deletion.count !== 1) {
     throw new ApiError('This unit is no longer vacant and cannot be deleted', 409)
   }
   return NextResponse.json({ success: true })
@@ -91,8 +86,7 @@ export const PATCH = withErrorHandling(async (request: NextRequest, { params }: 
   const parsed = updateUnitSchema.safeParse(body)
   if (!parsed.success) throw new ApiError('Invalid unit update', 400)
 
-  await dbConnect()
-  const unit = await Unit.findById(id).catch(() => null)
+  const unit = await prisma.unit.findUnique({ where: { id } })
   if (!unit) throw new ApiError('Unit not found', 404)
 
   const nextStatus = parsed.data.status ?? unit.status
@@ -101,15 +95,23 @@ export const PATCH = withErrorHandling(async (request: NextRequest, { params }: 
     throw new ApiError('Unassign the tenant before changing this unit to vacant or maintenance', 409)
   }
 
-  if (parsed.data.floor !== undefined) unit.floor = parsed.data.floor
-  if (parsed.data.sizeSqft !== undefined) unit.sizeSqft = parsed.data.sizeSqft
-  if (parsed.data.monthlyRent !== undefined) unit.monthlyRent = parsed.data.monthlyRent
-  if (parsed.data.status !== undefined) unit.status = parsed.data.status
+  const data: {
+    floor?: string
+    sizeSqft?: number
+    monthlyRent?: number
+    status?: string
+    tenantId?: null
+    tenantName?: null
+  } = {}
+  if (parsed.data.floor !== undefined) data.floor = parsed.data.floor
+  if (parsed.data.sizeSqft !== undefined) data.sizeSqft = parsed.data.sizeSqft
+  if (parsed.data.monthlyRent !== undefined) data.monthlyRent = parsed.data.monthlyRent
+  if (parsed.data.status !== undefined) data.status = parsed.data.status
   if (clearingTenant) {
-    unit.tenantId = undefined
-    unit.tenantName = undefined
+    data.tenantId = null
+    data.tenantName = null
   }
-  await unit.save()
+  const updated = await prisma.unit.update({ where: { id: unit.id }, data })
 
-  return NextResponse.json(toPublicUnit(unit))
+  return NextResponse.json(toPublicUnit(updated))
 })

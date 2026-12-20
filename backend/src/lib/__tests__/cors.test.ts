@@ -9,6 +9,11 @@ describe('cors', () => {
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173')
   })
 
+  it('allows the Vite loopback alias outside production', () => {
+    const response = corsPreflight('http://127.0.0.1:5173')
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://127.0.0.1:5173')
+  })
+
   it('falls back to the first allow-listed origin for an unrecognized origin', () => {
     const response = withCors(NextResponse.json({ ok: true }), 'http://evil.example.com')
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:5173')

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { Notification } from '@/models/Notification'
+import { prisma } from '@/lib/prisma'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
@@ -8,11 +7,10 @@ export { corsOptions as OPTIONS }
 export const POST = withErrorHandling(async (request: NextRequest) => {
   const auth = requireRole(request, 'admin')
 
-  await dbConnect()
-  await Notification.updateMany(
-    { audience: 'admin', $or: [{ recipientId: null }, { recipientId: auth.sub }], read: false },
-    { $set: { read: true } },
-  )
+  await prisma.notification.updateMany({
+    where: { audience: 'admin', OR: [{ recipientId: null }, { recipientId: auth.sub }], read: false },
+    data: { read: true },
+  })
 
   return NextResponse.json({ success: true })
 })

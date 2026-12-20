@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { randomBytes } from 'node:crypto'
-import { dbConnect } from '@/lib/db'
-import { User } from '@/models/User'
-import { PasswordResetToken } from '@/models/PasswordResetToken'
+import { prisma } from '@/lib/prisma'
 import { hashResetToken } from '@/lib/password'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, OPTIONS as corsOptions } from '@/lib/route-handler'
@@ -34,11 +32,9 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   // to flood one victim's inbox with reset emails.
   rateLimit(`forgot-password:email:${normalizedEmail}`, 3, 15 * 60_000)
 
-  await dbConnect()
-
   // Look up user — but always return the same success response to prevent
   // email enumeration attacks (whether the email exists or not).
-  const user = await User.findOne({ email: normalizedEmail })
+  const user = await prisma.user.findUnique({ where: { email: normalizedEmail } })
 
   if (user) {
     // Generate a cryptographically secure token (not Math.random())
@@ -51,14 +47,12 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     // Only one reset token per user may be live: supersede any earlier one.
     // Otherwise requesting a reset twice leaves two working links, and the
     // older (possibly already-forwarded) one would still be redeemable.
-    await PasswordResetToken.updateMany({ userId: user._id, used: false }, { $set: { used: true } })
-
-    await PasswordResetToken.create({
-      userId: user._id,
-      tokenHash,
-      expiresAt,
-      used: false,
-    })
+    await prisma.$transaction([
+      prisma.passwordResetToken.updateMany({ where: { userId: user.id, used: false }, data: { used: true } }),
+      prisma.passwordResetToken.create({
+        data: { userId: user.id, tokenHash, expiresAt, used: false },
+      }),
+    ])
 
     // Construct reset link. A misconfigured FRONTEND_URL must not produce a
     // broken link in a real email, so the link is only built when the URL

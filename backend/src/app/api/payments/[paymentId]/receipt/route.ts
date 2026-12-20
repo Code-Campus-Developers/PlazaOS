@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { Payment } from '@/models/Payment'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
 import { generateReceiptPdf } from '@/lib/receipt-pdf'
 import { requireRole, withErrorHandling, OPTIONS as corsOptions } from '@/lib/route-handler'
@@ -14,13 +13,12 @@ export const GET = withErrorHandling(async (request: NextRequest, { params }: { 
   requireRole(request, 'admin')
   const { paymentId } = await params
 
-  await dbConnect()
-  const payment = await Payment.findById(paymentId).catch(() => null)
+  const payment = await prisma.payment.findUnique({ where: { id: paymentId } })
   if (!payment) throw new ApiError('Not found', 404)
   if (payment.status !== 'paid') throw new ApiError('Receipt not available for this payment', 404)
 
   const pdf = await generateReceiptPdf({
-    receiptNumber: payment._id.toString().slice(-8).toUpperCase(),
+    receiptNumber: payment.id.slice(-8).toUpperCase(),
     tenantName: payment.tenantName,
     unitNumber: payment.unitNumber,
     amount: payment.amount,
@@ -32,7 +30,7 @@ export const GET = withErrorHandling(async (request: NextRequest, { params }: { 
     status: 200,
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="receipt-${payment._id.toString()}.pdf"`,
+      'Content-Disposition': `inline; filename="receipt-${payment.id}.pdf"`,
     },
   })
 })

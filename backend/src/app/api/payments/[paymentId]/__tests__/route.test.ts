@@ -2,12 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/payments/[paymentId]/route'
 import { signToken } from '@/lib/jwt'
-import { Payment } from '@/models/Payment'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/Payment', () => ({ Payment: { findById: vi.fn() } }))
-vi.mock('@/models/User', () => ({ User: { findById: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: { payment: { findUnique: vi.fn() }, user: { findUnique: vi.fn() } },
+}))
 
 function adminRequest() {
   const token = signToken({ sub: 'admin-1', role: 'admin' })
@@ -18,14 +17,14 @@ describe('GET /payments/:paymentId (admin)', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns 404 when not found', async () => {
-    vi.mocked(Payment.findById).mockResolvedValue(null as never)
+    vi.mocked(prisma.payment.findUnique).mockResolvedValue(null as never)
     const response = await GET(adminRequest(), { params: Promise.resolve({ paymentId: 'payment-1' }) })
     expect(response.status).toBe(404)
   })
 
   it('resolves recordedBy to the admin name when set', async () => {
-    vi.mocked(Payment.findById).mockResolvedValue({
-      _id: 'payment-1',
+    vi.mocked(prisma.payment.findUnique).mockResolvedValue({
+      id: 'payment-1',
       tenantId: 'tenant-1',
       tenantName: 'Jane Cooper',
       unitNumber: 'A-101',
@@ -36,7 +35,7 @@ describe('GET /payments/:paymentId (admin)', () => {
       note: undefined,
       recordedBy: 'admin-1',
     } as never)
-    vi.mocked(User.findById).mockResolvedValue({ name: 'Admin User' } as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ name: 'Admin User' } as never)
 
     const response = await GET(adminRequest(), { params: Promise.resolve({ paymentId: 'payment-1' }) })
     const json = await response.json()
@@ -46,8 +45,8 @@ describe('GET /payments/:paymentId (admin)', () => {
   })
 
   it('leaves recordedBy undefined when the payment has no recordedBy admin', async () => {
-    vi.mocked(Payment.findById).mockResolvedValue({
-      _id: 'payment-1',
+    vi.mocked(prisma.payment.findUnique).mockResolvedValue({
+      id: 'payment-1',
       tenantId: 'tenant-1',
       tenantName: 'Jane Cooper',
       unitNumber: 'A-101',
@@ -62,7 +61,7 @@ describe('GET /payments/:paymentId (admin)', () => {
     const json = await response.json()
 
     expect(json.recordedBy).toBeUndefined()
-    expect(User.findById).not.toHaveBeenCalled()
+    expect(prisma.user.findUnique).not.toHaveBeenCalled()
   })
 
   it('rejects a tenant-role token with 403', async () => {

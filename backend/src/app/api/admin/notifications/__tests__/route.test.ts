@@ -2,10 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/admin/notifications/route'
 import { signToken } from '@/lib/jwt'
-import { Notification } from '@/models/Notification'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/Notification', () => ({ Notification: { find: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { notification: { findMany: vi.fn() } } }))
 
 function adminRequest(sub = 'admin-1') {
   const token = signToken({ sub, role: 'admin' })
@@ -16,23 +15,20 @@ describe('GET /admin/notifications', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('scopes the query to audience:admin and (broadcast OR this admin)', async () => {
-    const sort = vi.fn().mockResolvedValue([])
-    vi.mocked(Notification.find).mockReturnValue({ sort } as never)
+    vi.mocked(prisma.notification.findMany).mockResolvedValue([])
 
     await GET(adminRequest('admin-1'), undefined as never)
 
-    expect(Notification.find).toHaveBeenCalledWith({
-      audience: 'admin',
-      $or: [{ recipientId: null }, { recipientId: 'admin-1' }],
+    expect(prisma.notification.findMany).toHaveBeenCalledWith({
+      where: { audience: 'admin', OR: [{ recipientId: null }, { recipientId: 'admin-1' }] },
+      orderBy: { date: 'desc' },
     })
-    expect(sort).toHaveBeenCalledWith({ date: -1 })
   })
 
   it('returns the mapped notification list', async () => {
-    const sort = vi.fn().mockResolvedValue([
-      { _id: 'notif-1', type: 'payment', title: 'Payment received', body: 'Body', date: '2026-08-01', read: false },
+    vi.mocked(prisma.notification.findMany).mockResolvedValue([
+      { id: 'notif-1', type: 'payment', title: 'Payment received', body: 'Body', date: '2026-08-01', read: false },
     ])
-    vi.mocked(Notification.find).mockReturnValue({ sort } as never)
 
     const response = await GET(adminRequest(), undefined as never)
     const json = await response.json()

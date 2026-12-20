@@ -2,11 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/maintenance/route'
 import { signToken } from '@/lib/jwt'
-import { MaintenanceRequest } from '@/models/MaintenanceRequest'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/MaintenanceRequest', () => ({
-  MaintenanceRequest: { find: vi.fn(), countDocuments: vi.fn() },
+vi.mock('@/lib/prisma', () => ({
+  prisma: { maintenanceRequest: { findMany: vi.fn(), count: vi.fn() } },
 }))
 
 function adminGet(url: string) {
@@ -14,20 +13,8 @@ function adminGet(url: string) {
   return new NextRequest(url, { headers: { authorization: `Bearer ${token}` } })
 }
 
-function mockQuery(docs: unknown[]) {
-  const query: { sort: ReturnType<typeof vi.fn>; skip: ReturnType<typeof vi.fn>; limit: ReturnType<typeof vi.fn> } = {
-    sort: vi.fn(),
-    skip: vi.fn(),
-    limit: vi.fn(),
-  }
-  query.sort.mockReturnValue(query)
-  query.skip.mockReturnValue(query)
-  query.limit.mockResolvedValue(docs)
-  return query
-}
-
 const sampleDoc = {
-  _id: 'req-1',
+  id: 'req-1',
   tenantId: 'tenant-1',
   tenantName: 'Jane Cooper',
   unitId: 'unit-1',
@@ -46,8 +33,8 @@ describe('GET /maintenance (admin)', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns a paginated admin-wide list', async () => {
-    vi.mocked(MaintenanceRequest.find).mockReturnValue(mockQuery([sampleDoc]) as never)
-    vi.mocked(MaintenanceRequest.countDocuments).mockResolvedValue(1 as never)
+    vi.mocked(prisma.maintenanceRequest.findMany).mockResolvedValue([sampleDoc] as never)
+    vi.mocked(prisma.maintenanceRequest.count).mockResolvedValue(1)
 
     const response = await GET(adminGet('http://localhost/api/maintenance'), undefined as never)
     const json = await response.json()
@@ -63,24 +50,24 @@ describe('GET /maintenance (admin)', () => {
   })
 
   it('filters by status and priority', async () => {
-    const query = mockQuery([])
-    vi.mocked(MaintenanceRequest.find).mockReturnValue(query as never)
-    vi.mocked(MaintenanceRequest.countDocuments).mockResolvedValue(0 as never)
+    vi.mocked(prisma.maintenanceRequest.findMany).mockResolvedValue([])
+    vi.mocked(prisma.maintenanceRequest.count).mockResolvedValue(0)
 
     await GET(adminGet('http://localhost/api/maintenance?status=open&priority=high'), undefined as never)
 
-    expect(MaintenanceRequest.find).toHaveBeenCalledWith(expect.objectContaining({ status: 'open', priority: 'high' }))
+    expect(prisma.maintenanceRequest.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ status: 'open', priority: 'high' }),
+    }))
   })
 
   it('searches by title or tenantName via a case-insensitive regex', async () => {
-    const query = mockQuery([])
-    vi.mocked(MaintenanceRequest.find).mockReturnValue(query as never)
-    vi.mocked(MaintenanceRequest.countDocuments).mockResolvedValue(0 as never)
+    vi.mocked(prisma.maintenanceRequest.findMany).mockResolvedValue([])
+    vi.mocked(prisma.maintenanceRequest.count).mockResolvedValue(0)
 
     await GET(adminGet('http://localhost/api/maintenance?search=leak'), undefined as never)
 
-    const filterArg = vi.mocked(MaintenanceRequest.find).mock.calls[0][0] as unknown as { $or: unknown[] }
-    expect(filterArg.$or).toHaveLength(2)
+    const filterArg = vi.mocked(prisma.maintenanceRequest.findMany).mock.calls[0][0]
+    expect(filterArg.where.OR).toHaveLength(2)
   })
 
   it('rejects a tenant-role token with 403', async () => {

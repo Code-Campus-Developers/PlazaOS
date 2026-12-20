@@ -2,12 +2,18 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/auth/set-password/route'
 import { signToken } from '@/lib/jwt'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { rateLimit } from '@/lib/rate-limit'
 import { invalidateOutstandingInvitations } from '@/lib/account-invitation'
 
 vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/User', () => ({ User: { findById: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    user: { findUnique: vi.fn(), update: vi.fn() },
+    accountInvitation: { updateMany: vi.fn() },
+    $transaction: vi.fn(),
+  },
+}))
 vi.mock('@/lib/password', () => ({ hashPassword: vi.fn(async () => 'hashed-new-password') }))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn() }))
 vi.mock('@/lib/account-invitation', () => ({ invalidateOutstandingInvitations: vi.fn() }))
@@ -22,7 +28,12 @@ function tenantRequest(body: unknown, headers: Record<string, string> = {}) {
 }
 
 describe('POST /auth/set-password', () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(prisma.$transaction).mockImplementation(async (callback: any) =>
+      callback({ user: { update: prisma.user.update }, accountInvitation: { updateMany: prisma.accountInvitation.updateMany } }),
+    )
+  })
 
   it('rejects when there is no auth token', async () => {
     const response = await POST(
@@ -42,38 +53,41 @@ describe('POST /auth/set-password', () => {
   })
 
   it('hashes and stores the new password, clearing mustChangePassword', async () => {
-    const user = { _id: 'tenant-1', passwordHash: 'old-hash', mustChangePassword: true, save: vi.fn().mockResolvedValue(undefined) }
-    vi.mocked(User.findById).mockResolvedValue(user as never)
+    const user = { id: 'tenant-1', passwordHash: 'old-hash', mustChangePassword: true }
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user as never)
 
     const response = await POST(tenantRequest({ newPassword: 'longenoughpassword' }), undefined as never)
 
     expect(response.status).toBe(200)
-    expect(user.passwordHash).toBe('hashed-new-password')
-    expect(user.mustChangePassword).toBe(false)
-    expect(user.save).toHaveBeenCalledOnce()
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'tenant-1' },
+      data: { passwordHash: 'hashed-new-password', mustChangePassword: false, accountStatus: 'active' },
+    })
   })
 
   it('activates the account and invalidates any outstanding invitation', async () => {
     const user = {
-      _id: 'tenant-1',
+      id: 'tenant-1',
       passwordHash: 'old-hash',
       mustChangePassword: true,
       accountStatus: 'pending',
-      save: vi.fn().mockResolvedValue(undefined),
     }
-    vi.mocked(User.findById).mockResolvedValue(user as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user as never)
 
     await POST(tenantRequest({ newPassword: 'longenoughpassword' }), undefined as never)
 
     // The account has a password of the user's own choosing now, so it is no
     // longer awaiting setup.
-    expect(user.accountStatus).toBe('active')
+    expect(prisma.user.update).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'tenant-1' },
+      data: expect.objectContaining({ accountStatus: 'active' }),
+    }))
     // A still-live invitation link must not be able to overwrite this password.
     expect(invalidateOutstandingInvitations).toHaveBeenCalledWith('tenant-1')
   })
 
   it('is rate-limited per authenticated user id', async () => {
-    vi.mocked(User.findById).mockResolvedValue({ _id: 'tenant-1', save: vi.fn() } as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'tenant-1' } as never)
 
     await POST(tenantRequest({ newPassword: 'longenoughpassword' }), undefined as never)
 

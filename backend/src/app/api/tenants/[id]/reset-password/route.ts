@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import mongoose from 'mongoose'
-import { dbConnect } from '@/lib/db'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 import { rateLimit } from '@/lib/rate-limit'
@@ -29,8 +27,7 @@ export const POST = withErrorHandling(async (request: NextRequest, { params }: {
   // one admin (compromised or scripted) can spam password resets/emails.
   rateLimit(`reset-password:${auth.sub}`, 5, 15 * 60_000)
 
-  await dbConnect()
-  const user = await User.findOne({ _id: id, role: 'tenant' }).catch(() => null)
+  const user = await prisma.user.findFirst({ where: { id, role: 'tenant' } })
   if (!user) throw new ApiError('Tenant not found', 404)
 
   // Resetting means the old password must stop working: the account goes back
@@ -40,32 +37,25 @@ export const POST = withErrorHandling(async (request: NextRequest, { params }: {
   // Without that, a failure between the two would leave the tenant with no
   // password, no working invitation, and no way in — recoverable only by
   // another administrator request.
-  const session = await mongoose.startSession()
-  let invitation: { rawToken: string; invitationId: string; expiresAt: Date }
-  try {
-    await session.withTransaction(async () => {
-      user.accountStatus = 'pending'
-      user.mustChangePassword = true
-      user.passwordHash = undefined
-      await user.save({ session })
-
-      invitation = await issueAccountInvitation(user._id, auth.sub, session)
+  const invitation = await prisma.$transaction(async (tx) => {
+    await tx.user.update({
+      where: { id: user.id },
+      data: { accountStatus: 'pending', mustChangePassword: true, passwordHash: null },
     })
-  } finally {
-    await session.endSession()
-  }
+    return issueAccountInvitation(user.id, auth.sub, tx)
+  })
 
   const delivery = await deliverInvitationEmail({
     to: user.email,
     name: user.name,
-    rawToken: invitation!.rawToken,
+    rawToken: invitation.rawToken,
   })
-  await recordInvitationDelivery(invitation!.invitationId, delivery)
+  await recordInvitationDelivery(invitation.invitationId, delivery)
 
   if (delivery.status !== 'sent') {
     // Nothing was delivered, so revoke the token: the account stays in the
     // safe "pending" state and the admin can send another invitation.
-    await revokeInvitation(invitation!.invitationId)
+    await revokeInvitation(invitation.invitationId)
   }
 
   return NextResponse.json({
@@ -74,7 +64,7 @@ export const POST = withErrorHandling(async (request: NextRequest, { params }: {
     invitation: {
       delivered: delivery.status === 'sent',
       status: delivery.status,
-      expiresAt: invitation!.expiresAt.toISOString(),
+      expiresAt: invitation.expiresAt.toISOString(),
     },
   })
 })

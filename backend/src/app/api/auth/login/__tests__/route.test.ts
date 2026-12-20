@@ -2,12 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/auth/login/route'
 import { ApiError } from '@/lib/api-error'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { verifyPassword } from '@/lib/password'
 import { rateLimit } from '@/lib/rate-limit'
 
 vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/User', () => ({ User: { findOne: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { user: { findUnique: vi.fn() } } }))
 vi.mock('@/lib/password', () => ({ verifyPassword: vi.fn() }))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(), clientIp: vi.fn(() => '203.0.113.1') }))
 
@@ -23,8 +23,8 @@ describe('POST /auth/login', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns a token and user on valid credentials', async () => {
-    vi.mocked(User.findOne).mockResolvedValue({
-      _id: 'user-1',
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
       name: 'Jane Cooper',
       email: 'jane@example.com',
       role: 'tenant',
@@ -42,7 +42,7 @@ describe('POST /auth/login', () => {
   })
 
   it('rejects with the same generic message when the email is unknown', async () => {
-    vi.mocked(User.findOne).mockResolvedValue(null)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
 
     const response = await POST(loginRequest({ email: 'nobody@example.com', password: 'whatever' }), undefined as never)
     const json = await response.json()
@@ -52,7 +52,7 @@ describe('POST /auth/login', () => {
   })
 
   it('rejects with the same generic message when the password is wrong', async () => {
-    vi.mocked(User.findOne).mockResolvedValue({ _id: 'user-1', passwordHash: 'hashed' } as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: 'user-1', passwordHash: 'hashed' } as never)
     vi.mocked(verifyPassword).mockResolvedValue(false as never)
 
     const response = await POST(loginRequest({ email: 'jane@example.com', password: 'wrong' }), undefined as never)
@@ -63,8 +63,8 @@ describe('POST /auth/login', () => {
   })
 
   it('rejects a deactivated account even with the correct password', async () => {
-    vi.mocked(User.findOne).mockResolvedValue({
-      _id: 'user-1',
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: 'user-1',
       name: 'Jane Cooper',
       email: 'jane@example.com',
       role: 'tenant',
@@ -84,7 +84,7 @@ describe('POST /auth/login', () => {
     const response = await POST(loginRequest({ email: 'not-an-email' }), undefined as never)
 
     expect(response.status).toBe(400)
-    expect(User.findOne).not.toHaveBeenCalled()
+    expect(prisma.user.findUnique).not.toHaveBeenCalled()
   })
 
   it('rejects unknown extra fields (.strict())', async () => {
@@ -93,7 +93,7 @@ describe('POST /auth/login', () => {
   })
 
   it('rate-limits per source IP and per targeted email', async () => {
-    vi.mocked(User.findOne).mockResolvedValue(null)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
 
     await POST(loginRequest({ email: 'jane@example.com', password: 'whatever' }), undefined as never)
 

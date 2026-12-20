@@ -1,14 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/auth/invitation-status/route'
-import { User } from '@/models/User'
-import { AccountInvitation } from '@/models/AccountInvitation'
+import { prisma } from '@/lib/prisma'
 import { hashResetToken } from '@/lib/password'
 
 vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/User', () => ({ User: { findById: vi.fn() } }))
-vi.mock('@/models/AccountInvitation', () => ({
-  AccountInvitation: { findOne: vi.fn() },
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    user: { findUnique: vi.fn() },
+    accountInvitation: { findUnique: vi.fn() },
+  },
 }))
 vi.mock('@/lib/password', () => ({ hashResetToken: vi.fn() }))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(), clientIp: vi.fn(() => '203.0.113.9') }))
@@ -25,9 +26,7 @@ const TOKEN_HASH = 'sha256-of-invitation-token'
 
 describe('GET /auth/invitation-status', () => {
   function mockInvitationLookup(invitation: unknown) {
-    vi.mocked(AccountInvitation.findOne).mockReturnValue({
-      lean: vi.fn().mockResolvedValue(invitation),
-    } as never)
+    vi.mocked(prisma.accountInvitation.findUnique).mockResolvedValue(invitation as never)
   }
 
   beforeEach(() => {
@@ -42,14 +41,10 @@ describe('GET /auth/invitation-status', () => {
       expiresAt: new Date(Date.now() + 60_000),
       used: false,
     })
-    vi.mocked(User.findById).mockReturnValue({
-      select: vi.fn().mockReturnValue({
-        lean: vi.fn().mockResolvedValue({
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
           email: 'jane@example.com',
           accountStatus: 'pending',
           status: 'active',
-        }),
-      }),
     } as never)
 
     const response = await GET(statusRequest(RAW_TOKEN), undefined as never)

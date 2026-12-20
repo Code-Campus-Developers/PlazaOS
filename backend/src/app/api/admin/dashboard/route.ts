@@ -1,28 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { MaintenanceRequest } from '@/models/MaintenanceRequest'
-import { RentCharge } from '@/models/RentCharge'
+import { prisma } from '@/lib/prisma'
 import { ANNUAL_RENT_PERIOD_REGEX } from '@/lib/annual-rent-charge'
-import { Unit } from '@/models/Unit'
-import { User } from '@/models/User'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
 
 export const GET = withErrorHandling(async (request: NextRequest) => {
   requireRole(request, 'admin')
-  await dbConnect()
-
-  const [totalUnits, occupiedUnits, vacantUnits, totalTenants, activeTenants, overdueTenantIds, openMaintenance] =
+  const [totalUnits, occupiedUnits, vacantUnits, totalTenants, activeTenants, overdueCharges, openMaintenance] =
     await Promise.all([
-      Unit.countDocuments({}),
-      Unit.countDocuments({ status: 'occupied' }),
-      Unit.countDocuments({ status: 'vacant' }),
-      User.countDocuments({ role: 'tenant' }),
-      User.countDocuments({ role: 'tenant', status: 'active' }),
-      RentCharge.distinct('tenantId', { status: 'overdue', period: { $regex: ANNUAL_RENT_PERIOD_REGEX } }),
-      MaintenanceRequest.countDocuments({ status: 'open' }),
+      prisma.unit.count(),
+      prisma.unit.count({ where: { status: 'occupied' } }),
+      prisma.unit.count({ where: { status: 'vacant' } }),
+      prisma.user.count({ where: { role: 'tenant' } }),
+      prisma.user.count({ where: { role: 'tenant', status: 'active' } }),
+      prisma.rentCharge.findMany({
+        where: { status: 'overdue', period: { contains: ' to ' } },
+        select: { tenantId: true, period: true },
+      }),
+      prisma.maintenanceRequest.count({ where: { status: 'open' } }),
     ])
+  const overdueTenantIds = new Set(
+    overdueCharges.filter(({ period }) => ANNUAL_RENT_PERIOD_REGEX.test(period)).map(({ tenantId }) => tenantId),
+  )
 
   return NextResponse.json({
     totalUnits,
@@ -30,7 +30,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     vacantUnits,
     totalTenants,
     activeTenants,
-    overdueTenants: overdueTenantIds.length,
+    overdueTenants: overdueTenantIds.size,
     openMaintenance,
   })
 })

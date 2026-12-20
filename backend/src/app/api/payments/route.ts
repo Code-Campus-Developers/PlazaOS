@@ -1,25 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
-import mongoose from 'mongoose'
+import type { Payment as PaymentRecord, Prisma } from '@prisma/client'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { Payment } from '@/models/Payment'
-import { RentCharge } from '@/models/RentCharge'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
 import { notifyPaymentOutcome } from '@/lib/notify-payment'
-import { escapeRegex, parsePageParams } from '@/lib/list-query'
+import { parsePageParams } from '@/lib/list-query'
 import { CURRENCY } from '@/lib/currency'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 import { reconcileStalePendingPayment } from '@/lib/reconcile-pending-payment'
-import { ensureActivePaymentIndex } from '@/lib/payment-index-readiness'
 import { isAnnualRentChargePeriod } from '@/lib/annual-rent-charge'
 
 export { corsOptions as OPTIONS }
 
-function toPublicPayment(doc: any, recordedByName?: string) {
+function toPublicPayment(doc: PaymentRecord, recordedByName?: string) {
   return {
-    id: doc._id.toString(),
-    tenantId: doc.tenantId.toString(),
+    id: doc.id,
+    tenantId: doc.tenantId,
     tenantName: doc.tenantName,
     unitNumber: doc.unitNumber,
     amount: doc.amount,
@@ -43,36 +39,41 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const status = searchParams.get('status')
   const method = searchParams.get('method')
   const sortBy = searchParams.get('sortBy') ?? 'date'
-  const sortDir = searchParams.get('sortDir') === 'desc' ? -1 : 1
+  const sortDir = searchParams.get('sortDir') === 'desc' ? 'desc' : 'asc'
   const { page, pageSize } = parsePageParams(searchParams)
 
   if (!PAYMENT_SORT_FIELDS.includes(sortBy as (typeof PAYMENT_SORT_FIELDS)[number])) {
     throw new ApiError(`Invalid sortBy: ${sortBy}`, 400)
   }
 
-  await dbConnect()
-  const filter: Record<string, unknown> = {}
+  const where: Prisma.PaymentWhereInput = {}
   if (search) {
-    const regex = { $regex: escapeRegex(search), $options: 'i' }
-    filter.$or = [{ tenantName: regex }, { unitNumber: regex }]
+    where.OR = [
+      { tenantName: { contains: search, mode: 'insensitive' } },
+      { unitNumber: { contains: search, mode: 'insensitive' } },
+    ]
   }
-  if (status && status !== 'all') filter.status = status
-  if (method && method !== 'all') filter.method = method
+  if (status && status !== 'all') where.status = status
+  if (method && method !== 'all') where.method = method
 
   const [docs, total] = await Promise.all([
-    Payment.find(filter)
-      .sort({ [sortBy]: sortDir })
-      .skip((page - 1) * pageSize)
-      .limit(pageSize),
-    Payment.countDocuments(filter),
+    prisma.payment.findMany({
+      where,
+      orderBy: { [sortBy as (typeof PAYMENT_SORT_FIELDS)[number]]: sortDir },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.payment.count({ where }),
   ])
 
-  const recordedByIds = docs.map((doc) => doc.recordedBy).filter((id): id is NonNullable<typeof id> => Boolean(id))
-  const admins = recordedByIds.length ? await User.find({ _id: { $in: recordedByIds } }) : []
-  const adminNameById = new Map(admins.map((admin) => [admin._id.toString(), admin.name]))
+  const recordedByIds = docs.map((doc) => doc.recordedBy).filter((id): id is string => Boolean(id))
+  const admins = recordedByIds.length
+    ? await prisma.user.findMany({ where: { id: { in: recordedByIds } }, select: { id: true, name: true } })
+    : []
+  const adminNameById = new Map(admins.map((admin) => [admin.id, admin.name]))
 
   return NextResponse.json({
-    data: docs.map((doc) => toPublicPayment(doc, doc.recordedBy ? adminNameById.get(doc.recordedBy.toString()) : undefined)),
+    data: docs.map((doc) => toPublicPayment(doc, doc.recordedBy ? adminNameById.get(doc.recordedBy) : undefined)),
     total,
     page,
     pageSize,
@@ -98,25 +99,22 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const parsed = createOfflinePaymentSchema.safeParse(body)
   if (!parsed.success) throw new ApiError('rentChargeId, method, and date are required', 400)
 
-  await dbConnect()
-  await ensureActivePaymentIndex()
-  const rentCharge = await RentCharge.findById(parsed.data.rentChargeId).catch(() => null)
+  const rentCharge = await prisma.rentCharge.findUnique({ where: { id: parsed.data.rentChargeId } })
   if (!rentCharge) throw new ApiError('Rent charge not found', 404)
   if (!isAnnualRentChargePeriod(rentCharge.period)) {
     throw new ApiError('Only annual rent charges can be paid. Monthly rent charges are no longer accepted.', 400)
   }
   if (rentCharge.status === 'paid') throw new ApiError('This rent charge has already been paid', 409)
 
-  const tenant = await User.findOne({ _id: rentCharge.tenantId, role: 'tenant' })
+  const tenant = await prisma.user.findFirst({ where: { id: rentCharge.tenantId, role: 'tenant' } })
   if (!tenant) throw new ApiError('Tenant not found', 404)
 
   // One *live* payment per rent charge — a second record for the same period
   // would double-count the amount against the tenant's balance. A refunded
   // or failed payment does not count: the money came back (or never
   // arrived), so the period can legitimately be paid again.
-  const existing = await Payment.findOne({
-    rentChargeId: rentCharge._id,
-    status: { $in: ['pending', 'paid'] },
+  const existing = await prisma.payment.findFirst({
+    where: { rentChargeId: rentCharge.id, status: { in: ['pending', 'paid'] } },
   })
   if (existing) {
     if (existing.status === 'paid') throw new ApiError('This rent charge has already been paid', 409)
@@ -128,39 +126,33 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   // transaction, so a failure between them can never leave a `paid` payment
   // against a charge that is still outstanding (a tenant billed for rent they
   // already paid, with no way to re-settle it).
-  const session = await mongoose.startSession()
-  let payment: any
+  let payment: PaymentRecord
   try {
-    await session.withTransaction(async () => {
-      const [created] = await Payment.create(
-        [
-          {
-            tenantId: tenant._id,
-            tenantName: tenant.name,
-            unitId: rentCharge.unitId,
-            unitNumber: tenant.unitNumber ?? 'unassigned',
-            rentChargeId: rentCharge._id,
-            amount: rentCharge.amount,
-            currency: CURRENCY,
-            method: parsed.data.method,
-            status: 'paid',
-            date: parsed.data.date,
-            note: parsed.data.note,
-            recordedBy: auth.sub,
-          },
-        ],
-        { session },
-      )
-      payment = created
-
-      rentCharge.status = 'paid'
-      await rentCharge.save({ session })
+    payment = await prisma.$transaction(async (tx) => {
+      const created = await tx.payment.create({
+        data: {
+          tenantId: tenant.id,
+          tenantName: tenant.name,
+          unitId: rentCharge.unitId,
+          unitNumber: tenant.unitNumber ?? 'unassigned',
+          rentChargeId: rentCharge.id,
+          amount: rentCharge.amount,
+          currency: CURRENCY,
+          method: parsed.data.method,
+          status: 'paid',
+          date: parsed.data.date,
+          note: parsed.data.note,
+          recordedBy: auth.sub,
+        },
+      })
+      await tx.rentCharge.update({ where: { id: rentCharge.id }, data: { status: 'paid' } })
+      return created
     })
-  } catch (err: any) {
-    if (err?.code === 11000) throw new ApiError('A payment for this rent charge already exists', 409)
+  } catch (err) {
+    if (typeof err === 'object' && err !== null && 'code' in err && err.code === 'P2002') {
+      throw new ApiError('A payment for this rent charge already exists', 409)
+    }
     throw err
-  } finally {
-    await session.endSession()
   }
 
   // After the transaction commits — the notification does network I/O, which
@@ -168,5 +160,5 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   // not undo a payment that was genuinely recorded.
   await notifyPaymentOutcome(payment, 'paid')
 
-  return NextResponse.json({ success: true, id: payment._id.toString() })
+  return NextResponse.json({ success: true, id: payment.id })
 })

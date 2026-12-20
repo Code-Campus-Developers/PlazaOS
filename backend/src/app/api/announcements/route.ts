@@ -1,21 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { Announcement as AnnouncementRecord } from '@prisma/client'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { Announcement } from '@/models/Announcement'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
 import { parsePageParams } from '@/lib/list-query'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
 
-function toPublicAnnouncement(doc: any) {
+function toPublicAnnouncement(doc: AnnouncementRecord & { audienceTenants: { tenantId: string }[] }) {
   return {
-    id: doc._id.toString(),
+    id: doc.id,
     title: doc.title,
     body: doc.body,
     audience: doc.audience,
-    audienceTenantIds: (doc.audienceTenantIds ?? []).map((id: unknown) => String(id)),
+    audienceTenantIds: doc.audienceTenants.map(({ tenantId }) => tenantId),
     createdAt: doc.createdAt.toISOString().slice(0, 10),
     author: doc.author,
   }
@@ -28,13 +27,14 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const { searchParams } = new URL(request.url)
   const { page, pageSize } = parsePageParams(searchParams)
 
-  await dbConnect()
   const [docs, total] = await Promise.all([
-    Announcement.find({})
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * pageSize)
-      .limit(pageSize),
-    Announcement.countDocuments({}),
+    prisma.announcement.findMany({
+      include: { audienceTenants: { select: { tenantId: true } } },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.announcement.count(),
   ])
 
   return NextResponse.json({ data: docs.map(toPublicAnnouncement), total, page, pageSize })
@@ -59,16 +59,29 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const parsed = createAnnouncementSchema.safeParse(body)
   if (!parsed.success) throw new ApiError(parsed.error.issues[0]?.message ?? 'Invalid announcement', 400)
 
-  await dbConnect()
-  const admin = await User.findById(auth.sub)
+  const admin = await prisma.user.findUnique({ where: { id: auth.sub }, select: { name: true } })
+  const audienceTenantIds =
+    parsed.data.audience === 'selected' ? [...new Set(parsed.data.audienceTenantIds ?? [])] : []
+  if (audienceTenantIds.length > 0) {
+    const tenantCount = await prisma.user.count({
+      where: { id: { in: audienceTenantIds }, role: 'tenant' },
+    })
+    if (tenantCount !== audienceTenantIds.length) {
+      throw new ApiError('One or more selected tenants do not exist', 400)
+    }
+  }
 
-  const doc = await Announcement.create({
-    title: parsed.data.title,
-    body: parsed.data.body,
-    audience: parsed.data.audience,
-    audienceTenantIds: parsed.data.audience === 'selected' ? parsed.data.audienceTenantIds : [],
-    author: admin?.name ?? 'Admin',
+  const doc = await prisma.announcement.create({
+    data: {
+      title: parsed.data.title,
+      body: parsed.data.body,
+      audience: parsed.data.audience,
+      author: admin?.name ?? 'Admin',
+      audienceTenants: {
+        create: audienceTenantIds.map((tenantId) => ({ tenantId })),
+      },
+    },
   })
 
-  return NextResponse.json({ success: true, id: doc._id.toString() })
+  return NextResponse.json({ success: true, id: doc.id })
 })

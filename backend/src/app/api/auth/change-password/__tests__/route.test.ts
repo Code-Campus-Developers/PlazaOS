@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/auth/change-password/route'
 import { signToken } from '@/lib/jwt'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { hashPassword, verifyPassword } from '@/lib/password'
 import { rateLimit } from '@/lib/rate-limit'
 
 vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/User', () => ({ User: { findById: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { user: { findUnique: vi.fn(), update: vi.fn() } } }))
 vi.mock('@/lib/password', () => ({ hashPassword: vi.fn(async () => 'hashed-new-password'), verifyPassword: vi.fn() }))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn() }))
 
@@ -24,8 +24,8 @@ describe('POST /auth/change-password', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('rejects an incorrect current password without saving', async () => {
-    const user = { passwordHash: 'old-hash', save: vi.fn() }
-    vi.mocked(User.findById).mockResolvedValue(user as never)
+    const user = { id: 'tenant-1', passwordHash: 'old-hash' }
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user as never)
     vi.mocked(verifyPassword).mockResolvedValue(false as never)
 
     const response = await POST(tenantRequest({ currentPassword: 'wrong-password', newPassword: 'longenoughpassword' }), undefined as never)
@@ -33,12 +33,12 @@ describe('POST /auth/change-password', () => {
 
     expect(response.status).toBe(400)
     expect(body.message).toBe('Current password is incorrect')
-    expect(user.save).not.toHaveBeenCalled()
+    expect(prisma.user.update).not.toHaveBeenCalled()
   })
 
   it('hashes and saves a verified new password', async () => {
-    const user = { passwordHash: 'old-hash', mustChangePassword: true, save: vi.fn().mockResolvedValue(undefined) }
-    vi.mocked(User.findById).mockResolvedValue(user as never)
+    const user = { id: 'tenant-1', passwordHash: 'old-hash', mustChangePassword: true }
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user as never)
     vi.mocked(verifyPassword).mockResolvedValue(true as never)
 
     const response = await POST(tenantRequest({ currentPassword: 'correct-password', newPassword: 'longenoughpassword' }), undefined as never)
@@ -46,9 +46,10 @@ describe('POST /auth/change-password', () => {
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({ success: true })
     expect(hashPassword).toHaveBeenCalledWith('longenoughpassword')
-    expect(user.passwordHash).toBe('hashed-new-password')
-    expect(user.mustChangePassword).toBe(false)
-    expect(user.save).toHaveBeenCalledOnce()
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'tenant-1' },
+      data: { passwordHash: 'hashed-new-password', mustChangePassword: false },
+    })
     expect(rateLimit).toHaveBeenCalledWith('change-password:tenant-1', 5, 15 * 60_000)
   })
 
@@ -56,8 +57,8 @@ describe('POST /auth/change-password', () => {
     // An account created through the invitation flow has no passwordHash, so
     // there is no "current password" to verify — bcrypt must never be handed
     // an undefined hash.
-    const user = { passwordHash: undefined, save: vi.fn() }
-    vi.mocked(User.findById).mockResolvedValue(user as never)
+    const user = { id: 'tenant-1', passwordHash: undefined }
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(user as never)
 
     const response = await POST(tenantRequest({ currentPassword: 'any-password', newPassword: 'longenoughpassword' }), undefined as never)
     const body = await response.json()
@@ -65,6 +66,6 @@ describe('POST /auth/change-password', () => {
     expect(response.status).toBe(400)
     expect(body.message).toBe('Current password is incorrect')
     expect(verifyPassword).not.toHaveBeenCalled()
-    expect(user.save).not.toHaveBeenCalled()
+    expect(prisma.user.update).not.toHaveBeenCalled()
   })
 })

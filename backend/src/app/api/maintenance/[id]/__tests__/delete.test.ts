@@ -2,10 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { DELETE } from '@/app/api/maintenance/[id]/route'
 import { signToken } from '@/lib/jwt'
-import { MaintenanceRequest } from '@/models/MaintenanceRequest'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/MaintenanceRequest', () => ({ MaintenanceRequest: { findById: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: { maintenanceRequest: { findUnique: vi.fn(), deleteMany: vi.fn() } },
+}))
 
 function adminRequest() {
   const token = signToken({ sub: 'admin-1', role: 'admin' })
@@ -19,21 +20,22 @@ describe('DELETE /maintenance/:id', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('deletes mistaken open requests', async () => {
-    const deleteOne = vi.fn().mockResolvedValue(undefined)
-    vi.mocked(MaintenanceRequest.findById).mockResolvedValue({
+    vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue({
       status: 'open',
       tenantId: 'tenant-1',
       createdAt: new Date('2026-11-01'),
       images: [],
-      deleteOne,
     } as never)
+    vi.mocked(prisma.maintenanceRequest.deleteMany).mockResolvedValue({ count: 1 })
     const response = await DELETE(adminRequest(), { params: Promise.resolve({ id: 'request-1' }) })
     expect(response.status).toBe(200)
-    expect(deleteOne).toHaveBeenCalledOnce()
+    expect(prisma.maintenanceRequest.deleteMany).toHaveBeenCalledWith({
+      where: { id: 'request-1', status: 'open' },
+    })
   })
 
   it('preserves in-progress requests', async () => {
-    vi.mocked(MaintenanceRequest.findById).mockResolvedValue({ status: 'in_progress' } as never)
+    vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue({ status: 'in_progress' } as never)
     const response = await DELETE(adminRequest(), { params: Promise.resolve({ id: 'request-1' }) })
     expect(response.status).toBe(409)
   })

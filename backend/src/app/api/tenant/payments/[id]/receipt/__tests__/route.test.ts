@@ -2,16 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/tenant/payments/[id]/receipt/route'
 import { signToken } from '@/lib/jwt'
-import { Payment } from '@/models/Payment'
+import { prisma } from '@/lib/prisma'
 import { generateReceiptPdf } from '@/lib/receipt-pdf'
 import { signReceiptToken } from '@/lib/receipt-token'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/Payment', () => ({ Payment: { findById: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { payment: { findFirst: vi.fn() } } }))
 vi.mock('@/lib/receipt-pdf', () => ({ generateReceiptPdf: vi.fn() }))
 
 const paidPayment = {
-  _id: 'payment-1',
+  id: 'payment-1',
   tenantId: 'tenant-1',
   status: 'paid',
   tenantName: 'Jane Cooper',
@@ -35,7 +34,7 @@ describe('GET /tenant/payments/:id/receipt', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('accepts a normal Bearer token', async () => {
-    vi.mocked(Payment.findById).mockResolvedValue(paidPayment as never)
+    vi.mocked(prisma.payment.findFirst).mockResolvedValue(paidPayment as never)
     vi.mocked(generateReceiptPdf).mockResolvedValue(Buffer.from('%PDF-1.4'))
 
     const response = await GET(bearerRequest(), { params: Promise.resolve({ id: 'payment-1' }) })
@@ -45,7 +44,7 @@ describe('GET /tenant/payments/:id/receipt', () => {
   })
 
   it('accepts a valid short-lived receipt query token', async () => {
-    vi.mocked(Payment.findById).mockResolvedValue(paidPayment as never)
+    vi.mocked(prisma.payment.findFirst).mockResolvedValue(paidPayment as never)
     vi.mocked(generateReceiptPdf).mockResolvedValue(Buffer.from('%PDF-1.4'))
 
     const response = await GET(tokenRequest('payment-1'), { params: Promise.resolve({ id: 'payment-1' }) })
@@ -62,7 +61,7 @@ describe('GET /tenant/payments/:id/receipt', () => {
   })
 
   it("returns 404 when the payment doesn't belong to the caller", async () => {
-    vi.mocked(Payment.findById).mockResolvedValue({ ...paidPayment, tenantId: 'other-tenant' } as never)
+    vi.mocked(prisma.payment.findFirst).mockResolvedValue(null)
 
     const response = await GET(bearerRequest('tenant-1'), { params: Promise.resolve({ id: 'payment-1' }) })
 
@@ -70,7 +69,7 @@ describe('GET /tenant/payments/:id/receipt', () => {
   })
 
   it('returns 404 when the payment is not paid yet', async () => {
-    vi.mocked(Payment.findById).mockResolvedValue({ ...paidPayment, status: 'pending' } as never)
+    vi.mocked(prisma.payment.findFirst).mockResolvedValue({ ...paidPayment, status: 'pending' } as never)
 
     const response = await GET(bearerRequest(), { params: Promise.resolve({ id: 'payment-1' }) })
 

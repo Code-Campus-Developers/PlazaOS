@@ -2,10 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { DELETE } from '@/app/api/calendar/[id]/route'
 import { signToken } from '@/lib/jwt'
-import { CalendarEvent } from '@/models/CalendarEvent'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/CalendarEvent', () => ({ CalendarEvent: { findById: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { calendarEvent: { deleteMany: vi.fn() } } }))
 
 function adminRequest() {
   const token = signToken({ sub: 'admin-1', role: 'admin' })
@@ -19,18 +18,16 @@ describe('DELETE /calendar/:id', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('deletes standalone events', async () => {
-    const deleteOne = vi.fn().mockResolvedValue(undefined)
-    vi.mocked(CalendarEvent.findById).mockResolvedValue({ type: 'other', deleteOne } as never)
+    vi.mocked(prisma.calendarEvent.deleteMany).mockResolvedValue({ count: 1 })
     const response = await DELETE(adminRequest(), { params: Promise.resolve({ id: 'event-1' }) })
     expect(response.status).toBe(200)
-    expect(deleteOne).toHaveBeenCalledOnce()
+    expect(prisma.calendarEvent.deleteMany).toHaveBeenCalledWith({ where: { id: 'event-1' } })
   })
 
   it('deletes a standalone calendar document regardless of its legacy type', async () => {
-    const deleteOne = vi.fn().mockResolvedValue(undefined)
-    vi.mocked(CalendarEvent.findById).mockResolvedValue({ type: 'reminder', deleteOne } as never)
+    vi.mocked(prisma.calendarEvent.deleteMany).mockResolvedValue({ count: 1 })
     const response = await DELETE(adminRequest(), { params: Promise.resolve({ id: 'event-1' }) })
     expect(response.status).toBe(200)
-    expect(deleteOne).toHaveBeenCalledOnce()
+    expect(prisma.calendarEvent.deleteMany).toHaveBeenCalledWith({ where: { id: 'event-1' } })
   })
 })

@@ -2,10 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/tenant/maintenance/[id]/route'
 import { signToken } from '@/lib/jwt'
-import { MaintenanceRequest } from '@/models/MaintenanceRequest'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/MaintenanceRequest', () => ({ MaintenanceRequest: { findOne: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({ prisma: { maintenanceRequest: { findFirst: vi.fn() } } }))
 
 function tenantGet(sub = 'tenant-1') {
   const token = signToken({ sub, role: 'tenant' })
@@ -18,8 +17,8 @@ describe('GET /tenant/maintenance/:id', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns the request details for its tenant without admin-only notes', async () => {
-    vi.mocked(MaintenanceRequest.findOne).mockResolvedValue({
-      _id: { toString: () => 'request-1' },
+    vi.mocked(prisma.maintenanceRequest.findFirst).mockResolvedValue({
+      id: 'request-1',
       title: 'Leaky faucet',
       description: 'Kitchen sink drips',
       priority: 'high',
@@ -34,7 +33,9 @@ describe('GET /tenant/maintenance/:id', () => {
     const json = await response.json()
 
     expect(response.status).toBe(200)
-    expect(MaintenanceRequest.findOne).toHaveBeenCalledWith({ _id: 'request-1', tenantId: 'tenant-1' })
+    expect(prisma.maintenanceRequest.findFirst).toHaveBeenCalledWith({
+      where: { id: 'request-1', tenantId: 'tenant-1' },
+    })
     expect(json).toEqual({
       id: 'request-1',
       title: 'Leaky faucet',
@@ -48,7 +49,7 @@ describe('GET /tenant/maintenance/:id', () => {
   })
 
   it('returns not found when the request belongs to another tenant', async () => {
-    vi.mocked(MaintenanceRequest.findOne).mockResolvedValue(null as never)
+    vi.mocked(prisma.maintenanceRequest.findFirst).mockResolvedValue(null as never)
 
     const response = await GET(tenantGet('tenant-2'), { params: Promise.resolve({ id: 'request-1' }) })
 
@@ -64,6 +65,6 @@ describe('GET /tenant/maintenance/:id', () => {
     const response = await GET(request, { params: Promise.resolve({ id: 'request-1' }) })
 
     expect(response.status).toBe(403)
-    expect(MaintenanceRequest.findOne).not.toHaveBeenCalled()
+    expect(prisma.maintenanceRequest.findFirst).not.toHaveBeenCalled()
   })
 })

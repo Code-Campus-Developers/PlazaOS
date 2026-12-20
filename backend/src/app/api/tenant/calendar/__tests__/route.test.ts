@@ -2,16 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/tenant/calendar/route'
 import { signToken } from '@/lib/jwt'
-import { CalendarEvent } from '@/models/CalendarEvent'
-import { RentCharge } from '@/models/RentCharge'
-import { Lease } from '@/models/Lease'
-import { Reminder } from '@/models/Reminder'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/CalendarEvent', () => ({ CalendarEvent: { find: vi.fn() } }))
-vi.mock('@/models/RentCharge', () => ({ RentCharge: { find: vi.fn() } }))
-vi.mock('@/models/Lease', () => ({ Lease: { find: vi.fn() } }))
-vi.mock('@/models/Reminder', () => ({ Reminder: { find: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    calendarEvent: { findMany: vi.fn() },
+    rentCharge: { findMany: vi.fn() },
+    lease: { findMany: vi.fn() },
+    reminder: { findMany: vi.fn() },
+  },
+}))
 
 function tenantRequest(sub = 'tenant-1') {
   const token = signToken({ sub, role: 'tenant' })
@@ -19,10 +19,10 @@ function tenantRequest(sub = 'tenant-1') {
 }
 
 function mockEmpty() {
-  vi.mocked(CalendarEvent.find).mockResolvedValue([] as never)
-  vi.mocked(RentCharge.find).mockResolvedValue([] as never)
-  vi.mocked(Lease.find).mockResolvedValue([] as never)
-  vi.mocked(Reminder.find).mockResolvedValue([] as never)
+  vi.mocked(prisma.calendarEvent.findMany).mockResolvedValue([])
+  vi.mocked(prisma.rentCharge.findMany).mockResolvedValue([])
+  vi.mocked(prisma.lease.findMany).mockResolvedValue([])
+  vi.mocked(prisma.reminder.findMany).mockResolvedValue([])
 }
 
 describe('GET /tenant/calendar', () => {
@@ -33,21 +33,23 @@ describe('GET /tenant/calendar', () => {
 
     await GET(tenantRequest('tenant-1'), undefined as never)
 
-    expect(CalendarEvent.find).toHaveBeenCalledWith({ $or: [{ tenantId: 'tenant-1' }, { tenantId: null }] })
-    expect(RentCharge.find).toHaveBeenCalledWith({
-      tenantId: 'tenant-1',
-      status: { $ne: 'paid' },
-      period: { $regex: expect.any(RegExp) },
+    expect(prisma.calendarEvent.findMany).toHaveBeenCalledWith({
+      where: { OR: [{ tenantId: 'tenant-1' }, { tenantId: null }] },
     })
-    expect(Lease.find).toHaveBeenCalledWith({ tenantId: 'tenant-1', status: 'active' })
-    expect(Reminder.find).toHaveBeenCalledWith({ status: 'scheduled', $or: [{ target: 'everyone' }, { targetTenantIds: 'tenant-1' }] })
+    expect(prisma.rentCharge.findMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant-1', status: { not: 'paid' }, period: { contains: ' to ' } },
+    })
+    expect(prisma.lease.findMany).toHaveBeenCalledWith({ where: { tenantId: 'tenant-1', status: 'active' } })
+    expect(prisma.reminder.findMany).toHaveBeenCalledWith({
+      where: { status: 'scheduled', OR: [{ target: 'everyone' }, { targets: { some: { tenantId: 'tenant-1' } } }] },
+    })
   })
 
   it('merges and sorts all 4 sources by date', async () => {
-    vi.mocked(CalendarEvent.find).mockResolvedValue([{ _id: 'evt-1', title: 'Fire drill', date: '2026-08-15', type: 'other' }] as never)
-    vi.mocked(RentCharge.find).mockResolvedValue([{ _id: 'rc-1', period: '2026-08-01 to 2027-07-31', dueDate: '2026-08-05' }] as never)
-    vi.mocked(Lease.find).mockResolvedValue([{ _id: 'lease-1', endDate: '2026-08-20' }] as never)
-    vi.mocked(Reminder.find).mockResolvedValue([{ _id: 'rem-1', title: 'Reminder', scheduledFor: '2026-08-01' }] as never)
+    vi.mocked(prisma.calendarEvent.findMany).mockResolvedValue([{ id: 'evt-1', title: 'Fire drill', date: '2026-08-15', type: 'other' }] as never)
+    vi.mocked(prisma.rentCharge.findMany).mockResolvedValue([{ id: 'rc-1', period: '2026-08-01 to 2027-07-31', dueDate: '2026-08-05' }] as never)
+    vi.mocked(prisma.lease.findMany).mockResolvedValue([{ id: 'lease-1', endDate: '2026-08-20' }] as never)
+    vi.mocked(prisma.reminder.findMany).mockResolvedValue([{ id: 'rem-1', title: 'Reminder', scheduledFor: '2026-08-01' }] as never)
 
     const response = await GET(tenantRequest(), undefined as never)
     const json = await response.json()

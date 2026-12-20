@@ -1,6 +1,5 @@
-import mongoose from 'mongoose'
-import { Payment } from '@/models/Payment'
-import { RentCharge } from '@/models/RentCharge'
+import type { Payment } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
 import { notifyPaymentOutcome } from './notify-payment'
 import { toMinorUnits } from './currency'
 
@@ -46,12 +45,12 @@ export interface GatewayVerification {
  * The write is conditional and idempotent, so it is safe to run on every
  * settle attempt, including a replayed webhook.
  */
-async function ensureChargeIsPaid(payment: any): Promise<void> {
+async function ensureChargeIsPaid(payment: Pick<Payment, 'rentChargeId'>): Promise<void> {
   if (!payment?.rentChargeId) return
-  await RentCharge.findOneAndUpdate(
-    { _id: payment.rentChargeId, status: { $ne: 'paid' } },
-    { status: 'paid' },
-  )
+  await prisma.rentCharge.updateMany({
+    where: { id: payment.rentChargeId, status: { not: 'paid' } },
+    data: { status: 'paid' },
+  })
 }
 
 /**
@@ -63,7 +62,7 @@ async function ensureChargeIsPaid(payment: any): Promise<void> {
  * double-apply a payment or send duplicate notifications.
  *
  * The payment's status change and the linked rent charge's status change are
- * written in one MongoDB transaction. Without that, a crash between the two
+ * written in one PostgreSQL transaction. Without that, a crash between the two
  * writes would leave a `paid` payment against an unpaid rent charge: the
  * tenant would be billed for rent they had already paid, and the payment
  * could never be re-settled because it is no longer `pending`.
@@ -73,7 +72,7 @@ export async function settlePaymentByReference(
   outcome: SettlementOutcome,
   verification?: GatewayVerification,
 ): Promise<SettlementResult> {
-  const payment = await Payment.findOne({ gatewayReference })
+  const payment = await prisma.payment.findUnique({ where: { gatewayReference } })
   // Unknown reference — never re-process.
   if (!payment) return { settled: false, reason: 'unknown' }
 
@@ -115,30 +114,22 @@ export async function settlePaymentByReference(
   // flips `pending` -> terminal wins, so notifications are sent once. The
   // rent charge is moved in the same transaction, so a payment is never
   // recorded as paid against a charge that is still outstanding.
-  const session = await mongoose.startSession()
-  let settled: any
-  try {
-    await session.withTransaction(async () => {
-      const updated = await Payment.findOneAndUpdate(
-        { _id: payment._id, status: 'pending' },
-        { $set: { status: outcome } },
-        { new: true, session },
-      )
-      if (!updated) return
-      settled = updated
-
-      // A failed payment must never mark its RentCharge paid.
-      if (outcome === 'paid' && updated.rentChargeId) {
-        await RentCharge.findOneAndUpdate(
-          { _id: updated.rentChargeId, status: { $ne: 'paid' } },
-          { status: 'paid' },
-          { session },
-        )
-      }
+  const settled = await prisma.$transaction(async (tx) => {
+    const claim = await tx.payment.updateMany({
+      where: { id: payment.id, status: 'pending' },
+      data: { status: outcome },
     })
-  } finally {
-    await session.endSession()
-  }
+    if (claim.count !== 1) return null
+    const updated = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } })
+
+    if (outcome === 'paid' && updated.rentChargeId) {
+      await tx.rentCharge.updateMany({
+        where: { id: updated.rentChargeId, status: { not: 'paid' } },
+        data: { status: 'paid' },
+      })
+    }
+    return updated
+  })
 
   if (!settled) return { settled: false, reason: 'already-settled' }
 
@@ -159,15 +150,17 @@ export async function settlePaymentByReference(
  * captured but not applied must never be silent, or the money is simply lost
  * and nobody knows to reconcile it.
  */
-async function refuseSettlement(payment: any, detail: string): Promise<void> {
+async function refuseSettlement(payment: Payment, detail: string): Promise<void> {
   console.error('Refused to settle payment: gateway figures did not match', {
-    paymentId: payment._id.toString(),
+    paymentId: payment.id,
     gatewayReference: payment.gatewayReference,
     detail,
   })
-  await Payment.updateOne(
-    { _id: payment._id, status: 'pending' },
-    { $set: { status: 'failed', note: `Payment not applied: ${detail}` } },
-  )
-  await notifyPaymentOutcome(payment, 'failed', `Payment not applied: ${detail}`)
+  const result = await prisma.payment.updateMany({
+    where: { id: payment.id, status: 'pending' },
+    data: { status: 'failed', note: `Payment not applied: ${detail}` },
+  })
+  if (result.count > 0) {
+    await notifyPaymentOutcome(payment, 'failed', `Payment not applied: ${detail}`)
+  }
 }

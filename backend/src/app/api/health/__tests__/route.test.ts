@@ -1,17 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { GET } from '@/app/api/health/route'
-import { dbConnect } from '@/lib/db'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('mongoose', () => ({ default: { connection: { readyState: 1 } } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: { $queryRaw: vi.fn() },
+}))
 
 describe('GET /api/health', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns 200/ok when the database is connected', async () => {
-    vi.mocked(dbConnect).mockResolvedValue(undefined as never)
-    const mongoose = (await import('mongoose')).default as unknown as { connection: { readyState: number } }
-    mongoose.connection.readyState = 1
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ '?column?': 1 }] as never)
 
     const response = await GET()
     const json = await response.json()
@@ -21,9 +20,7 @@ describe('GET /api/health', () => {
   })
 
   it('returns 503/degraded when the database is not connected', async () => {
-    vi.mocked(dbConnect).mockResolvedValue(undefined as never)
-    const mongoose = (await import('mongoose')).default as unknown as { connection: { readyState: number } }
-    mongoose.connection.readyState = 0
+    vi.mocked(prisma.$queryRaw).mockRejectedValue(new Error('database unavailable'))
 
     const response = await GET()
     const json = await response.json()
@@ -33,7 +30,7 @@ describe('GET /api/health', () => {
   })
 
   it('returns 503/degraded when dbConnect throws', async () => {
-    vi.mocked(dbConnect).mockRejectedValue(new Error('connection refused'))
+    vi.mocked(prisma.$queryRaw).mockRejectedValue(new Error('connection refused'))
 
     const response = await GET()
     const json = await response.json()

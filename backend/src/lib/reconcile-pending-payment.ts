@@ -1,7 +1,7 @@
 import { ApiError } from '@/lib/api-error'
 import { verifyTransaction } from '@/lib/paystack'
 import { settlePaymentByReference } from '@/lib/settle-payment'
-import { Payment } from '@/models/Payment'
+import { prisma } from '@/lib/prisma'
 
 /**
  * A `pending` payment is considered abandoned once it has been in flight for
@@ -37,7 +37,7 @@ export async function reconcileStalePendingPayment(payment: any): Promise<Reconc
   const age = Date.now() - createdAt
   if (age < STALE_PENDING_TIMEOUT_MS) return 'blocked'
 
-  const reference = payment?.gatewayReference || `plazaos_${String(payment?._id)}`
+  const reference = payment?.gatewayReference || `plazaos_${String(payment?.id)}`
 
   let result: { status: string; amount: number; currency: string } | null = null
   try {
@@ -63,7 +63,7 @@ export async function reconcileStalePendingPayment(payment: any): Promise<Reconc
     }
     // Re-fetch to confirm the actual settled status (e.g. amount mismatch
     // would have marked it 'failed' instead).
-    const updated = await Payment.findById(payment._id).lean()
+    const updated = await prisma.payment.findUnique({ where: { id: payment.id } })
     if (updated?.status === 'paid') return 'settled'
     if (updated?.status === 'failed') return 'released'
     return 'blocked'

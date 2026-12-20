@@ -1,19 +1,19 @@
-import type { ClientSession, Types } from 'mongoose'
-import { RentCharge } from '@/models/RentCharge'
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
 
 type LeaseForRentCharge = {
-  _id: Types.ObjectId | string
-  tenantId: Types.ObjectId | string
-  unitId: Types.ObjectId | string
+  id: string
+  tenantId: string
+  unitId: string
   startDate: string
   endDate: string
   rentAmount: number
 }
 
 type AnnualRentChargeDetails = {
-  tenantId: Types.ObjectId | string
-  unitId: Types.ObjectId | string
-  leaseId: Types.ObjectId | string
+  tenantId: string
+  unitId: string
+  leaseId: string
   period: string
   amount: number
   dueDate: string
@@ -51,7 +51,7 @@ export function getAnnualRentChargeDetails(
   const leaseStart = parseDate(lease.startDate)
   const leaseEnd = parseDate(lease.endDate)
   if (!leaseStart || !leaseEnd || leaseEnd < leaseStart) {
-    throw new Error(`Lease ${lease._id.toString()} has invalid lease dates`)
+    throw new Error(`Lease ${lease.id} has invalid lease dates`)
   }
 
   const today = dateString(now)
@@ -72,7 +72,7 @@ export function getAnnualRentChargeDetails(
   return {
     tenantId: lease.tenantId,
     unitId: lease.unitId,
-    leaseId: lease._id,
+    leaseId: lease.id,
     period: `${dueDate} to ${dateString(boundedPeriodEnd)}`,
     amount: lease.rentAmount,
     dueDate,
@@ -83,31 +83,24 @@ export function getAnnualRentChargeDetails(
 export async function createAnnualRentChargeForLease(
   lease: LeaseForRentCharge,
   now = new Date(),
-  session?: ClientSession,
+  tx: Prisma.TransactionClient = prisma,
 ) {
   const details = getAnnualRentChargeDetails(lease, now)
   if (!details) return null
-  const [charge] = await RentCharge.create([details], session ? { session } : undefined)
-  return charge
+  return tx.rentCharge.create({ data: details })
 }
 
-export async function ensureAnnualRentChargeForLease(lease: LeaseForRentCharge, now = new Date()) {
+export async function ensureAnnualRentChargeForLease(
+  lease: LeaseForRentCharge,
+  now = new Date(),
+  tx: Prisma.TransactionClient = prisma,
+) {
   const details = getAnnualRentChargeDetails(lease, now)
   if (!details) return null
 
-  const existingPeriod = await RentCharge.findOne({ tenantId: details.tenantId, period: details.period })
-  if (existingPeriod) return existingPeriod
-
-  try {
-    return await RentCharge.findOneAndUpdate(
-      { tenantId: details.tenantId, period: details.period },
-      { $setOnInsert: details },
-      { upsert: true, new: true },
-    )
-  } catch (error) {
-    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
-      return RentCharge.findOne({ tenantId: details.tenantId, period: details.period })
-    }
-    throw error
-  }
+  return tx.rentCharge.upsert({
+    where: { tenantId_period: { tenantId: details.tenantId, period: details.period } },
+    create: details,
+    update: {},
+  })
 }

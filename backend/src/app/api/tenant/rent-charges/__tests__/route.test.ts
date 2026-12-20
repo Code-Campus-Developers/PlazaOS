@@ -2,12 +2,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/tenant/rent-charges/route'
 import { signToken } from '@/lib/jwt'
-import { RentCharge } from '@/models/RentCharge'
-import { Lease } from '@/models/Lease'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/RentCharge', () => ({ RentCharge: { find: vi.fn(), findOne: vi.fn(), findOneAndUpdate: vi.fn() } }))
-vi.mock('@/models/Lease', () => ({ Lease: { findOne: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    rentCharge: { findMany: vi.fn() },
+    lease: { findFirst: vi.fn() },
+  },
+}))
 
 function tenantRequest(sub = 'tenant-1') {
   const token = signToken({ sub, role: 'tenant' })
@@ -17,26 +19,28 @@ function tenantRequest(sub = 'tenant-1') {
 describe('GET /tenant/rent-charges', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(Lease.findOne).mockReturnValue({ sort: vi.fn().mockResolvedValue(null) } as never)
+    vi.mocked(prisma.lease.findFirst).mockResolvedValue(null)
   })
 
   it("scopes the query to the authenticated tenant's own non-paid charges", async () => {
-    const sort = vi.fn().mockResolvedValue([])
-    vi.mocked(RentCharge.find).mockReturnValue({ sort } as never)
+    vi.mocked(prisma.rentCharge.findMany).mockResolvedValue([])
 
     await GET(tenantRequest('tenant-1'), undefined as never)
 
-    expect(RentCharge.find).toHaveBeenCalledWith({
-      tenantId: 'tenant-1',
-      status: { $ne: 'paid' },
-      period: { $regex: expect.any(RegExp) },
+    expect(prisma.rentCharge.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant-1',
+        status: { not: 'paid' },
+        period: { contains: ' to ' },
+      },
+      orderBy: { dueDate: 'asc' },
     })
-    expect(sort).toHaveBeenCalledWith({ dueDate: 1 })
   })
 
   it('returns the mapped rent charge list', async () => {
-    const sort = vi.fn().mockResolvedValue([{ _id: 'rc-1', period: '2026-08-01 to 2027-07-31', amount: 1200, dueDate: '2026-08-01', status: 'due' }])
-    vi.mocked(RentCharge.find).mockReturnValue({ sort } as never)
+    vi.mocked(prisma.rentCharge.findMany).mockResolvedValue([
+      { id: 'rc-1', period: '2026-08-01 to 2027-07-31', amount: 1200, dueDate: '2026-08-01', status: 'due' },
+    ] as never)
 
     const response = await GET(tenantRequest(), undefined as never)
     const json = await response.json()

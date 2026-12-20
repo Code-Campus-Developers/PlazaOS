@@ -37,10 +37,17 @@ rationale — treat them as the source of truth over this summary.
 - **Start command:** `npm run build && npm start` — `npm start` runs `scripts/start.js`, which
   listens on the host's `PORT` (Railway assigns one dynamically) and falls back to `4000`
   locally. See `backend/railway.json`.
-- **Health check:** `GET /api/health` (unauthenticated; reports MongoDB connectivity)
+- **Health check:** `GET /api/health` (unauthenticated; reports PostgreSQL connectivity)
 - **Cron Job:** `POST /api/cron/process-reminders` with `Authorization: Bearer <CRON_SECRET>`
-- **Database:** a managed MongoDB (MongoDB Atlas, or Railway's MongoDB plugin) — its
-  automated backups cover the payment history
+- **Database:** managed PostgreSQL — configure `DATABASE_URL` in the Railway service
+  variables and use automated backups for payment history
+
+## PostgreSQL setup
+
+The Prisma schema is in `prisma/schema.prisma`. Apply checked-in migrations with
+`npm run db:deploy`; for a new environment, then create the real admin account with
+`npm run bootstrap:admin`. The application data has been migrated to PostgreSQL; runtime
+services use Prisma and `DATABASE_URL`.
 
 The Railway service's **Root Directory must be `backend/`** — that is where
 `railway.json` and `package.json` live, and Railway reads `railway.json` from the service

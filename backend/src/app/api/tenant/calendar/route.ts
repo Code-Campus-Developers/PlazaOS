@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { CalendarEvent } from '@/models/CalendarEvent'
-import { RentCharge } from '@/models/RentCharge'
+import { prisma } from '@/lib/prisma'
 import { ANNUAL_RENT_PERIOD_REGEX } from '@/lib/annual-rent-charge'
-import { Lease } from '@/models/Lease'
-import { Reminder } from '@/models/Reminder'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
@@ -16,23 +12,26 @@ export { corsOptions as OPTIONS }
 export const GET = withErrorHandling(async (request: NextRequest) => {
   const auth = requireRole(request, 'tenant')
 
-  await dbConnect()
   const [events, rentCharges, leases, reminders] = await Promise.all([
-    CalendarEvent.find({ $or: [{ tenantId: auth.sub }, { tenantId: null }] }),
-    RentCharge.find({
-      tenantId: auth.sub,
-      status: { $ne: 'paid' },
-      period: { $regex: ANNUAL_RENT_PERIOD_REGEX },
+    prisma.calendarEvent.findMany({ where: { OR: [{ tenantId: auth.sub }, { tenantId: null }] } }),
+    prisma.rentCharge.findMany({
+      where: { tenantId: auth.sub, status: { not: 'paid' }, period: { contains: ' to ' } },
     }),
-    Lease.find({ tenantId: auth.sub, status: 'active' }),
-    Reminder.find({ status: 'scheduled', $or: [{ target: 'everyone' }, { targetTenantIds: auth.sub }] }),
+    prisma.lease.findMany({ where: { tenantId: auth.sub, status: 'active' } }),
+    prisma.reminder.findMany({
+      where: {
+        status: 'scheduled',
+        OR: [{ target: 'everyone' }, { targets: { some: { tenantId: auth.sub } } }],
+      },
+    }),
   ])
 
+  const annualCharges = rentCharges.filter((charge) => ANNUAL_RENT_PERIOD_REGEX.test(charge.period))
   const items = [
-    ...events.map((doc) => ({ id: doc._id.toString(), title: doc.title, date: doc.date, type: doc.type })),
-    ...rentCharges.map((doc) => ({ id: `rent-charge:${doc._id}`, title: 'Rent due', date: doc.dueDate, type: 'rent_due' as const })),
-    ...leases.map((doc) => ({ id: `lease:${doc._id}`, title: 'Lease renewal', date: doc.endDate, type: 'lease_renewal' as const })),
-    ...reminders.map((doc) => ({ id: `reminder:${doc._id}`, title: doc.title, date: doc.scheduledFor, type: 'reminder' as const })),
+    ...events.map((doc) => ({ id: doc.id, title: doc.title, date: doc.date, type: doc.type })),
+    ...annualCharges.map((doc) => ({ id: `rent-charge:${doc.id}`, title: 'Rent due', date: doc.dueDate, type: 'rent_due' as const })),
+    ...leases.map((doc) => ({ id: `lease:${doc.id}`, title: 'Lease renewal', date: doc.endDate, type: 'lease_renewal' as const })),
+    ...reminders.map((doc) => ({ id: `reminder:${doc.id}`, title: doc.title, date: doc.scheduledFor, type: 'reminder' as const })),
   ]
   items.sort((a, b) => a.date.localeCompare(b.date))
 

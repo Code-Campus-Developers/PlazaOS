@@ -1,24 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { MaintenanceRequest as MaintenanceRecord } from '@prisma/client'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { MaintenanceRequest } from '@/models/MaintenanceRequest'
+import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
 
-function toPublicRequest(doc: any) {
+function toPublicRequest(doc: MaintenanceRecord) {
   return {
-    id: doc._id.toString(),
-    tenantId: doc.tenantId.toString(),
+    id: doc.id,
+    tenantId: doc.tenantId,
     tenantName: doc.tenantName,
-    unitId: doc.unitId ? doc.unitId.toString() : undefined,
+    unitId: doc.unitId ?? undefined,
     unitNumber: doc.unitNumber,
     title: doc.title,
     description: doc.description,
     status: doc.status,
     priority: doc.priority,
-    images: (doc.images ?? []).map((image: { url: string }) => image.url),
+    images: (Array.isArray(doc.images) ? doc.images : []).map((image) => {
+      if (typeof image === 'object' && image !== null && 'url' in image && typeof image.url === 'string') return image.url
+      return ''
+    }).filter(Boolean),
     notes: doc.notes ?? '',
     createdAt: doc.createdAt.toISOString().slice(0, 10),
     resolvedAt: doc.resolvedAt ?? null,
@@ -28,8 +31,7 @@ function toPublicRequest(doc: any) {
 export const GET = withErrorHandling(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   requireRole(request, 'admin')
   const { id } = await params
-  await dbConnect()
-  const doc = await MaintenanceRequest.findById(id).catch(() => null)
+  const doc = await prisma.maintenanceRequest.findUnique({ where: { id } })
   if (!doc) throw new ApiError('Maintenance request not found', 404)
   return NextResponse.json(toPublicRequest(doc))
 })
@@ -54,33 +56,35 @@ export const PATCH = withErrorHandling(async (request: NextRequest, { params }: 
   const parsed = updateMaintenanceSchema.safeParse(body)
   if (!parsed.success) throw new ApiError('Invalid maintenance update', 400)
 
-  await dbConnect()
-  const doc = await MaintenanceRequest.findById(id).catch(() => null)
+  const doc = await prisma.maintenanceRequest.findUnique({ where: { id } })
   if (!doc) throw new ApiError('Maintenance request not found', 404)
 
-  if (parsed.data.status !== undefined) doc.status = parsed.data.status
-  if (parsed.data.priority !== undefined) doc.priority = parsed.data.priority
-  if (parsed.data.notes !== undefined) doc.notes = parsed.data.notes
-  if (parsed.data.resolvedAt !== undefined) {
-    doc.resolvedAt = parsed.data.resolvedAt
-  } else if (doc.status === 'resolved' && !doc.resolvedAt) {
-    doc.resolvedAt = new Date().toISOString().slice(0, 10)
-  }
-  await doc.save()
+  const nextStatus = parsed.data.status ?? doc.status
+  const resolvedAt = parsed.data.resolvedAt !== undefined
+    ? parsed.data.resolvedAt
+    : nextStatus === 'resolved' && !doc.resolvedAt
+      ? new Date().toISOString().slice(0, 10)
+      : doc.resolvedAt
+  const updated = await prisma.maintenanceRequest.update({
+    where: { id },
+    data: { ...parsed.data, status: nextStatus, resolvedAt },
+  })
 
-  return NextResponse.json(toPublicRequest(doc))
+  return NextResponse.json(toPublicRequest(updated))
 })
 
 export const DELETE = withErrorHandling(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   requireRole(request, 'admin')
   const { id } = await params
-  await dbConnect()
-  const doc = await MaintenanceRequest.findById(id).catch(() => null)
+  const doc = await prisma.maintenanceRequest.findUnique({ where: { id } })
   if (!doc) throw new ApiError('Maintenance request not found', 404)
   if (doc.status !== 'open') {
     throw new ApiError('Only open maintenance requests can be deleted; keep in-progress and resolved requests as history', 409)
   }
 
-  await doc.deleteOne()
+  const deletion = await prisma.maintenanceRequest.deleteMany({ where: { id, status: 'open' } })
+  if (deletion.count === 0) {
+    throw new ApiError('Only open maintenance requests can be deleted; keep in-progress and resolved requests as history', 409)
+  }
   return NextResponse.json({ success: true })
 })

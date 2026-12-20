@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
-import { Announcement } from '@/models/Announcement'
+import type { Announcement as AnnouncementRecord } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
 
-function toPublicAnnouncement(doc: any) {
+function toPublicAnnouncement(doc: AnnouncementRecord) {
   return {
-    id: doc._id.toString(),
+    id: doc.id,
     title: doc.title,
     body: doc.body,
     important: doc.important,
@@ -21,16 +21,20 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const pageSize = Math.min(100, Math.max(1, Number(searchParams.get('pageSize')) || 10))
 
-  await dbConnect()
-  const filter = {
-    $or: [{ audience: 'all' }, { audience: 'selected', audienceTenantIds: auth.sub }],
+  const where = {
+    OR: [
+      { audience: 'all' },
+      { audience: 'selected', audienceTenants: { some: { tenantId: auth.sub } } },
+    ],
   }
   const [docs, total] = await Promise.all([
-    Announcement.find(filter)
-      .sort({ createdAt: -1 })
-      .skip((page - 1) * pageSize)
-      .limit(pageSize),
-    Announcement.countDocuments(filter),
+    prisma.announcement.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
+    prisma.announcement.count({ where }),
   ])
 
   return NextResponse.json({ data: docs.map(toPublicAnnouncement), total })

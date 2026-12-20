@@ -1,6 +1,4 @@
-import mongoose from 'mongoose'
-import { Payment } from '@/models/Payment'
-import { RentCharge } from '@/models/RentCharge'
+import { prisma } from '@/lib/prisma'
 import { notifyPaymentOutcome } from './notify-payment'
 import { fromMinorUnits, toMinorUnits } from './currency'
 
@@ -30,7 +28,7 @@ function todayIsoDate(): string {
  * and a receipt for money they no longer paid.
  *
  * The payment's status change and the rent charge's status change are written
- * in one MongoDB transaction, so a crash cannot leave a refunded payment
+ * in one PostgreSQL transaction, so a crash cannot leave a refunded payment
  * against a charge that is still marked paid.
  *
  * Idempotent: the transition is conditional on the payment still being
@@ -44,7 +42,7 @@ export async function refundPaymentByReference(
   gatewayReference: string,
   refundedAmountSubunit?: number,
 ): Promise<RefundResult> {
-  const payment = await Payment.findOne({ gatewayReference })
+  const payment = await prisma.payment.findUnique({ where: { gatewayReference } })
   if (!payment) return { refunded: false, reason: 'unknown' }
   if (payment.status === 'refunded') return { refunded: false, reason: 'already-refunded' }
   if (payment.status !== 'paid') return { refunded: false, reason: 'not-paid' }
@@ -59,9 +57,9 @@ export async function refundPaymentByReference(
     const note = payment.note
       ? `${payment.note} | Partial refund of ${refunded} ${payment.currency} received.`
       : `Partial refund of ${refunded} ${payment.currency} received.`
-    await Payment.updateOne({ _id: payment._id, status: 'paid' }, { $set: { note } })
+    await prisma.payment.updateMany({ where: { id: payment.id, status: 'paid' }, data: { note } })
     console.error('Partial refund received — the rent charge remains paid', {
-      paymentId: payment._id.toString(),
+      paymentId: payment.id,
       gatewayReference,
       refundedAmountSubunit,
       chargedSubunit,
@@ -69,30 +67,25 @@ export async function refundPaymentByReference(
     return { refunded: false, reason: 'partial-refund' }
   }
 
-  const session = await mongoose.startSession()
-  let refundedPayment: any
-  try {
-    await session.withTransaction(async () => {
-      const updated = await Payment.findOneAndUpdate(
-        { _id: payment._id, status: 'paid' },
-        { $set: { status: 'refunded', note: 'Refunded by the payment gateway.' } },
-        { new: true, session },
-      )
-      if (!updated) return
-      refundedPayment = updated
-
-      if (!updated.rentChargeId) return
-
-      // The rent is owed again. `dueDate` is a `YYYY-MM-DD` string, so it
-      // compares correctly against today's date in the same format.
-      const charge = await RentCharge.findOne({ _id: updated.rentChargeId }).session(session)
-      if (!charge || charge.status !== 'paid') return
-      charge.status = charge.dueDate && charge.dueDate < todayIsoDate() ? 'overdue' : 'due'
-      await charge.save({ session })
+  const refundedPayment = await prisma.$transaction(async (tx) => {
+    const claim = await tx.payment.updateMany({
+      where: { id: payment.id, status: 'paid' },
+      data: { status: 'refunded', note: 'Refunded by the payment gateway.' },
     })
-  } finally {
-    await session.endSession()
-  }
+    if (claim.count !== 1) return null
+    const updated = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } })
+
+    if (!updated.rentChargeId) return updated
+
+    const charge = await tx.rentCharge.findUnique({ where: { id: updated.rentChargeId } })
+    if (charge?.status === 'paid') {
+      await tx.rentCharge.update({
+        where: { id: charge.id },
+        data: { status: charge.dueDate < todayIsoDate() ? 'overdue' : 'due' },
+      })
+    }
+    return updated
+  })
 
   if (!refundedPayment) return { refunded: false, reason: 'already-refunded' }
 

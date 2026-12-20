@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
-import type { ClientSession } from 'mongoose'
-import { AccountInvitation } from '@/models/AccountInvitation'
+import type { Prisma } from '@prisma/client'
+import { prisma } from '@/lib/prisma'
 import { hashResetToken } from '@/lib/password'
 import { sendEmailWithStatus, escapeHtml, type EmailDeliveryResult } from '@/lib/email'
 import { publicAppUrl } from '@/lib/app-url'
@@ -32,8 +32,11 @@ export function buildInvitationUrl(rawToken: string): string {
  * Without this, a still-live invitation link could be redeemed afterwards and
  * overwrite the password the user had just chosen.
  */
-export async function invalidateOutstandingInvitations(userId: unknown, session?: ClientSession): Promise<void> {
-  await AccountInvitation.updateMany({ userId, used: false }, { $set: { used: true } }, session ? { session } : {})
+export async function invalidateOutstandingInvitations(
+  userId: string,
+  tx: Prisma.TransactionClient = prisma,
+): Promise<void> {
+  await tx.accountInvitation.updateMany({ where: { userId, used: false }, data: { used: true } })
 }
 
 /**
@@ -43,32 +46,29 @@ export async function invalidateOutstandingInvitations(userId: unknown, session?
  * body and must not persist, log, or return it to an administrator.
  */
 export async function issueAccountInvitation(
-  userId: unknown,
-  invitedBy?: unknown,
-  session?: ClientSession,
+  userId: string,
+  invitedBy?: string,
+  tx: Prisma.TransactionClient = prisma,
 ): Promise<{ rawToken: string; invitationId: string; expiresAt: Date }> {
   const rawToken = randomBytes(32).toString('hex')
   const tokenHash = hashResetToken(rawToken)
   const expiresAt = new Date(Date.now() + INVITATION_EXPIRY_MS)
 
   // Only one invitation per user can ever be live: supersede the rest.
-  await invalidateOutstandingInvitations(userId, session)
+  await invalidateOutstandingInvitations(userId, tx)
 
-  const [invitation] = await AccountInvitation.create(
-    [
-      {
+  const invitation = await tx.accountInvitation.create({
+    data: {
         userId,
         tokenHash,
         expiresAt,
         used: false,
         invitedBy,
         deliveryStatus: 'pending',
-      },
-    ],
-    session ? { session } : {},
-  )
+    },
+  })
 
-  return { rawToken, invitationId: invitation._id.toString(), expiresAt }
+  return { rawToken, invitationId: invitation.id, expiresAt }
 }
 
 /**
@@ -135,15 +135,13 @@ export async function recordInvitationDelivery(
   invitationId: string,
   result: EmailDeliveryResult,
 ): Promise<void> {
-  await AccountInvitation.updateOne(
-    { _id: invitationId },
-    {
-      $set: {
+  await prisma.accountInvitation.update({
+    where: { id: invitationId },
+    data: {
         deliveryStatus: result.status,
-        deliveredAt: result.status === 'sent' ? new Date() : undefined,
-      },
+        deliveredAt: result.status === 'sent' ? new Date() : null,
     },
-  )
+  })
 }
 
 /**
@@ -152,5 +150,5 @@ export async function recordInvitationDelivery(
  * a "pending" state holding a live token nobody ever received.
  */
 export async function revokeInvitation(invitationId: string): Promise<void> {
-  await AccountInvitation.updateOne({ _id: invitationId, used: false }, { $set: { used: true } })
+  await prisma.accountInvitation.updateMany({ where: { id: invitationId, used: false }, data: { used: true } })
 }

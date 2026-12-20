@@ -1,6 +1,15 @@
 import { NextResponse } from 'next/server'
 
-const ALLOWED_ORIGINS = (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((origin) => origin.trim())
+const configuredOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173').split(',').map((origin) => origin.trim())
+const localDevelopmentOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173']
+const ALLOWED_ORIGINS = [
+  ...new Set([
+    ...configuredOrigins,
+    ...(process.env.NODE_ENV !== 'production' && configuredOrigins.some((origin) => localDevelopmentOrigins.includes(origin))
+      ? localDevelopmentOrigins
+      : []),
+  ]),
+]
 
 function resolveOrigin(requestOrigin: string | null): string {
   if (requestOrigin && ALLOWED_ORIGINS.includes(requestOrigin)) return requestOrigin

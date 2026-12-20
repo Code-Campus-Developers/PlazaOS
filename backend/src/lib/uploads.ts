@@ -2,7 +2,7 @@ import { ApiError } from './api-error'
 import { uploadMaintenanceImage, type UploadedImage } from './cloudinary'
 
 // Images are stored in Cloudinary, not on local disk/S3 — only the resulting
-// URL/public id is persisted in MongoDB (see BACKEND_BUILD_PLAN.md §6).
+// URL/public id is persisted in PostgreSQL (see BACKEND_BUILD_PLAN.md §6).
 const MAX_FILE_BYTES = 5 * 1024 * 1024
 const MAX_FILES = 5
 

@@ -2,22 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { GET } from '@/app/api/tenant/announcements/route'
 import { signToken } from '@/lib/jwt'
-import { Announcement } from '@/models/Announcement'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/Announcement', () => ({ Announcement: { find: vi.fn(), countDocuments: vi.fn() } }))
-
-function mockQuery(docs: unknown[]) {
-  const query: { sort: ReturnType<typeof vi.fn>; skip: ReturnType<typeof vi.fn>; limit: ReturnType<typeof vi.fn> } = {
-    sort: vi.fn(),
-    skip: vi.fn(),
-    limit: vi.fn(),
-  }
-  query.sort.mockReturnValue(query)
-  query.skip.mockReturnValue(query)
-  query.limit.mockResolvedValue(docs)
-  return query
-}
+vi.mock('@/lib/prisma', () => ({
+  prisma: { announcement: { findMany: vi.fn(), count: vi.fn() } },
+}))
 
 function tenantRequest(sub = 'tenant-1') {
   const token = signToken({ sub, role: 'tenant' })
@@ -28,21 +17,28 @@ describe('GET /tenant/announcements', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('filters to audience:all OR (selected AND this tenant included)', async () => {
-    const query = mockQuery([])
-    vi.mocked(Announcement.find).mockReturnValue(query as never)
-    vi.mocked(Announcement.countDocuments).mockResolvedValue(0 as never)
+    vi.mocked(prisma.announcement.findMany).mockResolvedValue([])
+    vi.mocked(prisma.announcement.count).mockResolvedValue(0)
 
     await GET(tenantRequest('tenant-1'), undefined as never)
 
-    expect(Announcement.find).toHaveBeenCalledWith({
-      $or: [{ audience: 'all' }, { audience: 'selected', audienceTenantIds: 'tenant-1' }],
+    expect(prisma.announcement.findMany).toHaveBeenCalledWith({
+      where: {
+        OR: [
+          { audience: 'all' },
+          { audience: 'selected', audienceTenants: { some: { tenantId: 'tenant-1' } } },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      skip: 0,
+      take: 10,
     })
   })
 
   it('returns the mapped, paginated announcement list', async () => {
-    const doc = { _id: 'ann-1', title: 'Notice', body: 'Body', important: true, createdAt: new Date('2026-08-01') }
-    vi.mocked(Announcement.find).mockReturnValue(mockQuery([doc]) as never)
-    vi.mocked(Announcement.countDocuments).mockResolvedValue(1 as never)
+    const doc = { id: 'ann-1', title: 'Notice', body: 'Body', important: true, createdAt: new Date('2026-08-01') }
+    vi.mocked(prisma.announcement.findMany).mockResolvedValue([doc] as never)
+    vi.mocked(prisma.announcement.count).mockResolvedValue(1)
 
     const response = await GET(tenantRequest(), undefined as never)
     const json = await response.json()

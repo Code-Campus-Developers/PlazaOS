@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
-import { dbConnect } from '@/lib/db'
-import { User } from '@/models/User'
+import { prisma } from '@/lib/prisma'
 import { hashPassword, verifyPassword } from '@/lib/password'
 import { ApiError } from '@/lib/api-error'
 import {
@@ -32,9 +31,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     throw new ApiError('Password must be at least 8 characters', 400)
   }
 
-  await dbConnect()
-
-  const user = await User.findById(auth.sub)
+  const user = await prisma.user.findUnique({ where: { id: auth.sub } })
 
   if (!user) {
     throw new ApiError('Unauthorized', 401)
@@ -56,10 +53,10 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     throw new ApiError('Current password is incorrect', 400)
   }
 
-  user.passwordHash = await hashPassword(parsed.data.newPassword)
-  user.mustChangePassword = false
-
-  await user.save()
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { passwordHash: await hashPassword(parsed.data.newPassword), mustChangePassword: false },
+  })
 
   return NextResponse.json({ success: true })
 })

@@ -2,7 +2,7 @@
 // `{ data, total, page, pageSize }`, never a bare array — see
 // BACKEND_BUILD_PLAN.md §4. A plaza's data volume is small enough that
 // fetching the full filtered/sorted set and slicing in memory is fine (no
-// need for Atlas Search or DB-level skip/limit for the cross-collection
+// need for hosted search services or DB-level skip/limit for the cross-table
 // joins some of these endpoints need).
 export interface PaginatedResult<T> {
   data: T[]
@@ -22,7 +22,7 @@ export function parsePageParams(searchParams: URLSearchParams): { page: number; 
   return { page, pageSize }
 }
 
-// Escapes user-supplied search text before dropping it into a MongoDB $regex.
+// Escapes user-supplied search text before using it as a regular expression.
 export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }

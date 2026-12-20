@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { dbConnect } from '@/lib/db'
 import { ApiError } from '@/lib/api-error'
 import { processReminders } from '@/lib/process-reminders'
 import { createAutomaticRentReminders } from '@/lib/auto-rent-reminders'
@@ -13,7 +12,6 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const header = request.headers.get('authorization')
   if (!secret || header !== `Bearer ${secret}`) throw new ApiError('Unauthorized', 401)
 
-  await dbConnect()
   // Auto-create reminders for newly due/overdue rent charges first, so they're
   // picked up by the send sweep in this same run rather than waiting a cycle.
   const { created } = await createAutomaticRentReminders()

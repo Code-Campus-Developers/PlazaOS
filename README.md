@@ -5,7 +5,7 @@ Plaza management app with two roles: **Admin** and **Tenant**. See `PRODUCT.md` 
 ## Stack
 
 - `frontend/` — React (Vite), Tailwind CSS, React Router
-- `backend/` — Next.js (API routes only), MongoDB
+- `backend/` — Next.js (API routes only), PostgreSQL (Prisma)
 
 ## Getting Started
 
@@ -50,13 +50,13 @@ The halves are wired together by environment variables set on each platform:
   origin (never `*`); `FRONTEND_URL` = the frontend's public base URL, used to build
   password-reset links.
 
-Also provisioned on Railway: a **Cron Job** that `POST`s `/api/cron/process-reminders`
-with `Authorization: Bearer <CRON_SECRET>` on the desired cadence, and a managed MongoDB
-(Atlas, or Railway's MongoDB plugin) whose automated backups cover the payment history.
-The health check targets `GET /api/health` (unauthenticated; reports MongoDB connectivity),
+Also provisioned on Railway: managed PostgreSQL, and a **Cron Job** that `POST`s `/api/cron/process-reminders`
+with `Authorization: Bearer <CRON_SECRET>` on the desired cadence, with automated backups covering the payment history.
+The health check targets `GET /api/health` (unauthenticated; reports PostgreSQL connectivity),
 and `npm start` binds the host-assigned `PORT`, falling back to `4000` locally.
 
-Never commit a `.env` file — only `.env.example` is tracked.
+Never commit a `.env` file — only `.env.example` is tracked. Set `DATABASE_URL` privately
+in the local environment and Railway service settings.
 
 ## Folder Structure
 

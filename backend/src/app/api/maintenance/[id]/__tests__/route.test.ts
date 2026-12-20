@@ -2,10 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { DELETE, GET, PATCH } from '@/app/api/maintenance/[id]/route'
 import { signToken } from '@/lib/jwt'
-import { MaintenanceRequest } from '@/models/MaintenanceRequest'
+import { prisma } from '@/lib/prisma'
 
-vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
-vi.mock('@/models/MaintenanceRequest', () => ({ MaintenanceRequest: { findById: vi.fn() } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    maintenanceRequest: { findUnique: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+  },
+}))
 
 function adminRequest(method: string, body?: unknown) {
   const token = signToken({ sub: 'admin-1', role: 'admin' })
@@ -18,7 +21,7 @@ function adminRequest(method: string, body?: unknown) {
 
 function baseDoc(overrides: Record<string, unknown> = {}) {
   return {
-    _id: 'req-1',
+    id: 'req-1',
     tenantId: 'tenant-1',
     tenantName: 'Jane Cooper',
     unitId: 'unit-1',
@@ -31,7 +34,6 @@ function baseDoc(overrides: Record<string, unknown> = {}) {
     notes: '',
     createdAt: new Date('2026-08-01'),
     resolvedAt: null,
-    save: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }
 }
@@ -40,13 +42,13 @@ describe('GET /maintenance/:id', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns 404 when not found', async () => {
-    vi.mocked(MaintenanceRequest.findById).mockResolvedValue(null as never)
+    vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue(null as never)
     const response = await GET(adminRequest('GET'), { params: Promise.resolve({ id: 'req-1' }) })
     expect(response.status).toBe(404)
   })
 
   it('returns the maintenance request when found', async () => {
-    vi.mocked(MaintenanceRequest.findById).mockResolvedValue(baseDoc() as never)
+    vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue(baseDoc() as never)
     const response = await GET(adminRequest('GET'), { params: Promise.resolve({ id: 'req-1' }) })
     expect(response.status).toBe(200)
   })
@@ -56,7 +58,7 @@ describe('PATCH /maintenance/:id', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('returns 404 when not found', async () => {
-    vi.mocked(MaintenanceRequest.findById).mockResolvedValue(null as never)
+    vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue(null as never)
     const response = await PATCH(adminRequest('PATCH', { status: 'resolved' }), { params: Promise.resolve({ id: 'req-1' }) })
     expect(response.status).toBe(404)
   })
@@ -65,17 +67,17 @@ describe('PATCH /maintenance/:id', () => {
     beforeEach(() => vi.clearAllMocks())
 
     it('only deletes open requests', async () => {
-      const deleteOne = vi.fn().mockResolvedValue(undefined)
-      vi.mocked(MaintenanceRequest.findById).mockResolvedValue(baseDoc({ deleteOne }) as never)
+      vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue(baseDoc() as never)
+      vi.mocked(prisma.maintenanceRequest.deleteMany).mockResolvedValue({ count: 1 })
 
       const response = await DELETE(adminRequest('DELETE'), { params: Promise.resolve({ id: 'req-1' }) })
 
       expect(response.status).toBe(200)
-      expect(deleteOne).toHaveBeenCalledOnce()
+      expect(prisma.maintenanceRequest.deleteMany).toHaveBeenCalledWith({ where: { id: 'req-1', status: 'open' } })
     })
 
     it('preserves in-progress requests as history', async () => {
-      vi.mocked(MaintenanceRequest.findById).mockResolvedValue(baseDoc({ status: 'in_progress' }) as never)
+      vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue(baseDoc({ status: 'in_progress' }) as never)
 
       const response = await DELETE(adminRequest('DELETE'), { params: Promise.resolve({ id: 'req-1' }) })
 
@@ -90,31 +92,40 @@ describe('PATCH /maintenance/:id', () => {
 
   it('updates status', async () => {
     const doc = baseDoc()
-    vi.mocked(MaintenanceRequest.findById).mockResolvedValue(doc as never)
+    vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue(doc as never)
+    vi.mocked(prisma.maintenanceRequest.update).mockResolvedValue({ ...doc, status: 'in_progress' } as never)
 
     const response = await PATCH(adminRequest('PATCH', { status: 'in_progress' }), { params: Promise.resolve({ id: 'req-1' }) })
 
     expect(response.status).toBe(200)
-    expect(doc.status).toBe('in_progress')
-    expect(doc.save).toHaveBeenCalledOnce()
+    expect(prisma.maintenanceRequest.update).toHaveBeenCalledWith({
+      where: { id: 'req-1' },
+      data: expect.objectContaining({ status: 'in_progress' }),
+    })
   })
 
   it('auto-sets resolvedAt to today when status becomes resolved with no explicit resolvedAt', async () => {
     const doc = baseDoc()
-    vi.mocked(MaintenanceRequest.findById).mockResolvedValue(doc as never)
+    vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue(doc as never)
+    vi.mocked(prisma.maintenanceRequest.update).mockResolvedValue({ ...doc, status: 'resolved' } as never)
 
     await PATCH(adminRequest('PATCH', { status: 'resolved' }), { params: Promise.resolve({ id: 'req-1' }) })
 
-    expect(doc.resolvedAt).toBe(new Date().toISOString().slice(0, 10))
+    expect(prisma.maintenanceRequest.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ resolvedAt: new Date().toISOString().slice(0, 10) }),
+    }))
   })
 
   it('honors an explicit resolvedAt (including clearing it with null)', async () => {
     const doc = baseDoc({ status: 'resolved', resolvedAt: '2026-08-01' })
-    vi.mocked(MaintenanceRequest.findById).mockResolvedValue(doc as never)
+    vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue(doc as never)
+    vi.mocked(prisma.maintenanceRequest.update).mockResolvedValue({ ...doc, resolvedAt: null } as never)
 
     await PATCH(adminRequest('PATCH', { resolvedAt: null }), { params: Promise.resolve({ id: 'req-1' }) })
 
-    expect(doc.resolvedAt).toBeNull()
+    expect(prisma.maintenanceRequest.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ resolvedAt: null }),
+    }))
   })
 
   it('rejects a tenant-role token with 403', async () => {
