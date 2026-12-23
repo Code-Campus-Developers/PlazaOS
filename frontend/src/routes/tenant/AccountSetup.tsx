@@ -5,13 +5,12 @@ import { Button, Card, Input, Text } from '../../components'
 import { useAuth } from '../../context/useAuth'
 import { ApiError } from '../../lib/api'
 import { authService, type InvitationStatus } from '../../lib/services/authService'
+import { MIN_PASSWORD_LENGTH, validatePassword } from '../../lib/passwordPolicy'
 
 type FormValues = {
   newPassword: string
   confirmPassword: string
 }
-
-const MIN_PASSWORD_LENGTH = 8
 
 function getErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message
@@ -176,7 +175,7 @@ export function AccountSetup() {
             }
             {...register('newPassword', {
               required: 'A new password is required.',
-              minLength: { value: MIN_PASSWORD_LENGTH, message: `Use at least ${MIN_PASSWORD_LENGTH} characters.` },
+              validate: (value) => validatePassword(value) ?? true,
             })}
           />
           <Input
@@ -201,7 +200,7 @@ export function AccountSetup() {
             })}
           />
           <Text variant="bodySmall" className="text-slate-500">
-            Password requirements: use at least {MIN_PASSWORD_LENGTH} characters and confirm the same password.
+            Use at least {MIN_PASSWORD_LENGTH} characters with uppercase, lowercase, a number, and a symbol.
           </Text>
           {submitError ? <Text variant="bodySmall" className="text-danger">{getErrorMessage(submitError)}</Text> : null}
           <Button type="submit" disabled={isSubmitting} className="w-full">

@@ -8,7 +8,11 @@ import { rateLimit } from '@/lib/rate-limit'
 
 vi.mock('@/lib/db', () => ({ dbConnect: vi.fn() }))
 vi.mock('@/lib/prisma', () => ({ prisma: { user: { findUnique: vi.fn(), update: vi.fn() } } }))
-vi.mock('@/lib/password', () => ({ hashPassword: vi.fn(async () => 'hashed-new-password'), verifyPassword: vi.fn() }))
+vi.mock('@/lib/password', () => ({
+  hashPassword: vi.fn(async () => 'hashed-new-password'),
+  verifyPassword: vi.fn(),
+  validateNewPassword: vi.fn(() => null),
+}))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn() }))
 
 function tenantRequest(body: unknown) {
@@ -39,7 +43,9 @@ describe('POST /auth/change-password', () => {
   it('hashes and saves a verified new password', async () => {
     const user = { id: 'tenant-1', passwordHash: 'old-hash', mustChangePassword: true }
     vi.mocked(prisma.user.findUnique).mockResolvedValue(user as never)
-    vi.mocked(verifyPassword).mockResolvedValue(true as never)
+    vi.mocked(verifyPassword)
+      .mockResolvedValueOnce(true as never)
+      .mockResolvedValueOnce(false as never)
 
     const response = await POST(tenantRequest({ currentPassword: 'correct-password', newPassword: 'longenoughpassword' }), undefined as never)
 

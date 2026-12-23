@@ -5,7 +5,7 @@
 // Run with: npm run bootstrap:admin
 import 'dotenv/config'
 import { prisma } from '../src/lib/prisma'
-import { hashPassword } from '../src/lib/password'
+import { hashPassword, validateNewPassword } from '../src/lib/password'
 
 async function bootstrapAdmin() {
   const email = process.env.ADMIN_EMAIL
@@ -14,8 +14,9 @@ async function bootstrapAdmin() {
     console.error('ADMIN_EMAIL and ADMIN_PASSWORD must be set — the real admin password is never hardcoded in source.')
     process.exit(1)
   }
-  if (password.length < 8) {
-    console.error('ADMIN_PASSWORD must be at least 8 characters.')
+  const passwordError = validateNewPassword(password)
+  if (passwordError) {
+    console.error(`ADMIN_PASSWORD is invalid: ${passwordError}`)
     process.exit(1)
   }
 

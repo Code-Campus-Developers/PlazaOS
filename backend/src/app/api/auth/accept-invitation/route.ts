@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hashPassword, hashResetToken } from '@/lib/password'
+import { hashPassword, hashResetToken, validateNewPassword } from '@/lib/password'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, OPTIONS as corsOptions } from '@/lib/route-handler'
 import { rateLimit, clientIp } from '@/lib/rate-limit'
@@ -12,7 +12,7 @@ export { corsOptions as OPTIONS }
 const acceptInvitationSchema = z
   .object({
     token: z.string().min(1),
-    password: z.string().min(8),
+    password: z.string().min(1),
   })
   .strict()
 
@@ -35,6 +35,8 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const body = await request.json().catch(() => null)
   const parsed = acceptInvitationSchema.safeParse(body)
   if (!parsed.success) throw new ApiError('Invalid request', 400)
+  const passwordError = validateNewPassword(parsed.data.password)
+  if (passwordError) throw new ApiError(passwordError, 400)
 
   // Bound both how fast one source IP can try tokens and how fast a single
   // token can be brute-forced.

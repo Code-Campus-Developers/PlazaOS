@@ -1,13 +1,17 @@
 import { prisma } from '@/lib/prisma'
 import { sendEmail } from './email'
 import { formatAmount } from './currency'
+import { generateReceiptPdf } from './receipt-pdf'
 
 interface PaymentSummary {
+  id?: string
   tenantId: string
   tenantName: string
   unitNumber: string
   amount: number
   currency?: string
+  date?: string
+  method?: string
 }
 
 // Creates the matching tenant + admin Notification documents for a payment
@@ -63,6 +67,24 @@ export async function notifyPaymentOutcome(
   // never block a payment from settling (see src/lib/email.ts).
   const tenant = await prisma.user.findUnique({ where: { id: payment.tenantId }, select: { email: true } })
   if (tenant?.email) {
-    await sendEmail({ to: tenant.email, subject: title, html: `<p>${tenantBody}</p>` })
+    if (status === 'paid' && payment.id) {
+      const pdf = await generateReceiptPdf({
+        receiptNumber: payment.id.slice(-8).toUpperCase(),
+        tenantName: payment.tenantName,
+        unitNumber: payment.unitNumber,
+        amount: payment.amount,
+        date: payment.date ?? date,
+        method: payment.method ?? 'gateway',
+        currency: payment.currency,
+      })
+      await sendEmail({
+        to: tenant.email,
+        subject: 'Plaza OS payment receipt',
+        html: `<p>${tenantBody}</p><p>Your payment receipt is attached.</p>`,
+        attachments: [{ filename: `receipt-${payment.id}.pdf`, content: pdf }],
+      })
+    } else {
+      await sendEmail({ to: tenant.email, subject: title, html: `<p>${tenantBody}</p>` })
+    }
   }
 }

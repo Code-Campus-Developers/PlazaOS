@@ -19,6 +19,7 @@ vi.mock('@/lib/password', () => ({
   hashPassword: vi.fn(),
   hashResetToken: vi.fn(),
   verifyPassword: vi.fn(),
+  validateNewPassword: vi.fn(() => null),
 }))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn(), clientIp: vi.fn(() => '203.0.113.9') }))
 vi.mock('@/lib/account-invitation', () => ({ invalidateOutstandingInvitations: vi.fn() }))

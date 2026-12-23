@@ -58,6 +58,29 @@ describe('sendEmail', () => {
 
     await expect(sendEmail({ to: 'tenant@example.com', subject: 'Hi', html: '<p>Hi</p>' })).resolves.toBeUndefined()
   })
+
+  it('attaches a PDF receipt to the email', async () => {
+    process.env.RESEND_API_KEY = 'real-key'
+    process.env.RESEND_FROM_EMAIL = 'noreply@plaza.test'
+    sendMock.mockResolvedValue({ data: { id: 'email-2' } })
+    const { sendEmail } = await import('@/lib/email')
+    const pdf = Buffer.from('%PDF-1.4')
+
+    await sendEmail({
+      to: 'tenant@example.com',
+      subject: 'Payment receipt',
+      html: '<p>Attached</p>',
+      attachments: [{ filename: 'receipt.pdf', content: pdf }],
+    })
+
+    expect(sendMock).toHaveBeenCalledWith({
+      from: 'noreply@plaza.test',
+      to: 'tenant@example.com',
+      subject: 'Payment receipt',
+      html: '<p>Attached</p>',
+      attachments: [{ filename: 'receipt.pdf', content: pdf }],
+    })
+  })
 })
 
 describe('escapeHtml', () => {

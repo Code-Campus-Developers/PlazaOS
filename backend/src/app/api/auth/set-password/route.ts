@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { hashPassword } from '@/lib/password'
+import { hashPassword, validateNewPassword } from '@/lib/password'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, requireAuth, OPTIONS as corsOptions } from '@/lib/route-handler'
 import { rateLimit } from '@/lib/rate-limit'
@@ -11,7 +11,7 @@ export { corsOptions as OPTIONS }
 
 const setPasswordSchema = z
   .object({
-    newPassword: z.string().min(8),
+    newPassword: z.string().min(1),
   })
   .strict()
 
@@ -22,7 +22,9 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   rateLimit(`set-password:${auth.sub}`, 5, 15 * 60_000)
   const body = await request.json().catch(() => null)
   const parsed = setPasswordSchema.safeParse(body)
-  if (!parsed.success) throw new ApiError('Password must be at least 8 characters', 400)
+  if (!parsed.success) throw new ApiError('Invalid request', 400)
+  const passwordError = validateNewPassword(parsed.data.newPassword)
+  if (passwordError) throw new ApiError(passwordError, 400)
 
   const user = await prisma.user.findUnique({ where: { id: auth.sub } })
   if (!user) throw new ApiError('Unauthorized', 401)

@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { Button, Card, Input, Text } from '../../components'
 import { useChangePassword } from '../../hooks/useChangePassword'
 import { useProfile } from '../../hooks/useProfile'
+import { MIN_PASSWORD_LENGTH, validatePassword } from '../../lib/passwordPolicy'
 
 type FormValues = {
   name: string
@@ -14,8 +15,6 @@ type PasswordFormValues = {
   newPassword: string
   confirmPassword: string
 }
-
-const MIN_PASSWORD_LENGTH = 8
 
 export function Profile() {
   const { data: profile, isLoading, isError, refetch, update } = useProfile()
@@ -93,7 +92,7 @@ export function Profile() {
             </form>
             <div className="mt-8 border-t-2 border-app-ink/15 pt-6">
             <Text variant="h3">Change password</Text>
-            <Text variant="bodySmall" className="mt-1 text-slate-500">Use at least {MIN_PASSWORD_LENGTH} characters.</Text>
+            <Text variant="bodySmall" className="mt-1 text-slate-500">Use at least {MIN_PASSWORD_LENGTH} characters with uppercase, lowercase, a number, and a symbol.</Text>
             <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="mt-4 flex flex-col gap-4">
                <Input
                  label="Current password"
@@ -155,7 +154,7 @@ export function Profile() {
                  }
                  {...passwordForm.register('newPassword', {
                    required: 'A new password is required.',
-                   minLength: { value: MIN_PASSWORD_LENGTH, message: `Use at least ${MIN_PASSWORD_LENGTH} characters.` },
+                   validate: (value) => validatePassword(value) ?? true,
                  })}
                />
                <Input

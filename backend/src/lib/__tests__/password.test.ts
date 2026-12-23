@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { hashPassword, verifyPassword, generateTempPassword } from '@/lib/password'
+import { hashPassword, verifyPassword, generateTempPassword, validateNewPassword } from '@/lib/password'
 
 describe('password', () => {
   it('hashes a password and verifies the same plaintext against it', async () => {
@@ -29,5 +29,15 @@ describe('password', () => {
   it('is not deterministic across calls', () => {
     const passwords = new Set(Array.from({ length: 20 }, () => generateTempPassword()))
     expect(passwords.size).toBeGreaterThan(1)
+  })
+
+  it('accepts a strong password', () => {
+    expect(validateNewPassword('SecurePass!2026')).toBeNull()
+  })
+
+  it('rejects passwords missing required character types', () => {
+    expect(validateNewPassword('securepassword')).toContain('uppercase')
+    expect(validateNewPassword('SecurePassword')).toContain('number')
+    expect(validateNewPassword('SecurePass2026')).toContain('symbol')
   })
 })

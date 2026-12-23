@@ -7,7 +7,7 @@ import { DetailField } from '../components/DetailField'
 import { PageHeader } from '../components/PageHeader'
 import type { Payment, PaymentMethod, PaymentStatus } from '../data/types'
 import { formatNaira } from '../../../lib/formatNaira'
-import { getPayment } from './data'
+import { downloadPaymentReceipt, getPayment } from './data'
 
 const statusLabel: Record<PaymentStatus, string> = {
   paid: 'Paid',
@@ -109,8 +109,12 @@ export function PaymentDetail() {
         {payment.note ? <DetailField label="Note">{payment.note}</DetailField> : null}
         <DetailField label="Receipt">
           {payment.receiptAvailable ? (
-            // TODO: wire up to the real generated-receipt download endpoint.
-            <Button variant="secondary">Download receipt</Button>
+            <Button
+              variant="secondary"
+              onClick={() => void downloadPaymentReceipt(payment.id).catch(() => setLoadError(true))}
+            >
+              Download receipt
+            </Button>
           ) : (
             'Not available yet'
           )}

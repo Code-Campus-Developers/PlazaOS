@@ -13,6 +13,40 @@ export function verifyPassword(plain: string, hash: string): Promise<boolean> {
   return bcrypt.compare(plain, hash)
 }
 
+export const MIN_PASSWORD_LENGTH = 12
+
+const COMMON_PASSWORDS = new Set([
+  'password',
+  'password123',
+  'qwerty',
+  'qwerty123',
+  '123456',
+  '123456789',
+  'letmein',
+  'welcome',
+  'admin',
+  'admin123',
+])
+
+export function validateNewPassword(password: string): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`
+  }
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password)) {
+    return 'Password must include uppercase and lowercase letters'
+  }
+  if (!/[0-9]/.test(password)) {
+    return 'Password must include at least one number'
+  }
+  if (!/[^A-Za-z0-9]/.test(password)) {
+    return 'Password must include at least one symbol'
+  }
+  if (COMMON_PASSWORDS.has(password.toLowerCase()) || /(.)\1{3,}/.test(password)) {
+    return 'Password is too common or predictable'
+  }
+  return null
+}
+
 /**
  * Hash a reset token with SHA-256.
  *

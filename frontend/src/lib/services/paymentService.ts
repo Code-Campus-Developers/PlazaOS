@@ -32,4 +32,8 @@ export const paymentService = {
   async verify(reference: string): Promise<{ id: string; status: PaymentStatus }> {
     return api.get(`/tenant/payments/verify?reference=${encodeURIComponent(reference)}`)
   },
+
+  async emailReceipt(id: string): Promise<{ success: boolean }> {
+    return api.post(`/tenant/payments/${id}/receipt/email`)
+  },
 }

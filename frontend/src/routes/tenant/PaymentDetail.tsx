@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { Button, Card, StatusBadge, Text } from '../../components'
@@ -36,6 +37,18 @@ export function PaymentDetail() {
     },
     enabled: Boolean(paymentId),
   })
+  const [emailState, setEmailState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
+
+  async function emailReceipt() {
+    if (!paymentId) return
+    setEmailState('sending')
+    try {
+      await paymentService.emailReceipt(paymentId)
+      setEmailState('sent')
+    } catch {
+      setEmailState('error')
+    }
+  }
 
   return (
     <div className="page-container">
@@ -103,17 +116,31 @@ export function PaymentDetail() {
           <div className="sm:col-span-2">
             <Text variant="caption" className="uppercase tracking-wide text-slate-500">Receipt</Text>
             {paymentQuery.data.receiptUrl ? (
-              <a
-                href={paymentQuery.data.receiptUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-1 inline-block min-h-[44px] py-3 font-medium text-primary hover:text-primary-light"
-              >
-                Download receipt
-              </a>
+              <div className="mt-2 flex flex-wrap gap-3">
+                <a
+                  href={paymentQuery.data.receiptUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-[44px] items-center rounded-md border-2 border-app-ink px-4 font-medium text-primary"
+                >
+                  Download receipt
+                </a>
+                <Button
+                  variant="secondary"
+                  onClick={() => void emailReceipt()}
+                  disabled={emailState === 'sending'}
+                >
+                  {emailState === 'sending' ? 'Sending…' : 'Email receipt'}
+                </Button>
+              </div>
             ) : (
               <Text variant="bodySmall" className="mt-1 text-slate-500">Receipt is unavailable for this payment.</Text>
             )}
+            {emailState === 'sent' ? (
+              <Text variant="bodySmall" className="mt-2 text-success">Receipt sent to your email.</Text>
+            ) : emailState === 'error' ? (
+              <Text variant="bodySmall" className="mt-2 text-danger">Unable to email the receipt.</Text>
+            ) : null}
           </div>
         </Card>
       ) : null}

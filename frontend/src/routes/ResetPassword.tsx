@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AuthShell } from './AuthShell'
 import { authService } from '../lib/services/authService'
+import { MIN_PASSWORD_LENGTH, validatePassword } from '../lib/passwordPolicy'
 
 export function ResetPassword() {
   const [searchParams] = useSearchParams()
@@ -20,8 +21,9 @@ export function ResetPassword() {
     e.preventDefault()
     setError(null)
 
-    if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters.')
+    const passwordError = validatePassword(newPassword)
+    if (passwordError) {
+      setError(passwordError)
       return
     }
     if (newPassword !== confirmPassword) {
@@ -77,7 +79,7 @@ export function ResetPassword() {
   return (
     <AuthShell plateLabel="PLAZA OS · NEW PASSWORD">
       <h1 className="font-display text-2xl font-bold tracking-tight text-app-ink">Choose a new password</h1>
-      <p className="mt-2 text-sm leading-relaxed text-slate-500">Minimum 8 characters.</p>
+      <p className="mt-2 text-sm leading-relaxed text-slate-500">Use at least {MIN_PASSWORD_LENGTH} characters with uppercase, lowercase, a number, and a symbol.</p>
 
       <form onSubmit={handleSubmit} className="mt-7 space-y-5" noValidate>
         <div>

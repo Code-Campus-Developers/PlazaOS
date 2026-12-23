@@ -14,7 +14,10 @@ vi.mock('@/lib/prisma', () => ({
     $transaction: vi.fn(),
   },
 }))
-vi.mock('@/lib/password', () => ({ hashPassword: vi.fn(async () => 'hashed-new-password') }))
+vi.mock('@/lib/password', () => ({
+  hashPassword: vi.fn(async () => 'hashed-new-password'),
+  validateNewPassword: vi.fn(() => null),
+}))
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn() }))
 vi.mock('@/lib/account-invitation', () => ({ invalidateOutstandingInvitations: vi.fn() }))
 

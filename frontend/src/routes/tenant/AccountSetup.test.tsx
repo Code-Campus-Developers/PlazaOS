@@ -52,11 +52,11 @@ describe('AccountSetup', () => {
 
     expect(screen.queryByLabelText(/current|temporary password/i)).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/^new password$/i), 'longenoughpassword')
-    await user.type(screen.getByLabelText(/confirm new password/i), 'longenoughpassword')
+    await user.type(screen.getByLabelText(/^new password$/i), 'SecurePass!2026')
+    await user.type(screen.getByLabelText(/confirm new password/i), 'SecurePass!2026')
     await user.click(screen.getByRole('button', { name: /secure my account/i }))
 
-    await waitFor(() => expect(mockedSetPassword).toHaveBeenCalledWith('longenoughpassword'))
+    await waitFor(() => expect(mockedSetPassword).toHaveBeenCalledWith('SecurePass!2026'))
     expect(completePasswordSetup).toHaveBeenCalledOnce()
   })
 
@@ -64,8 +64,8 @@ describe('AccountSetup', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.type(screen.getByLabelText(/^new password$/i), 'longenoughpassword')
-    await user.type(screen.getByLabelText(/confirm new password/i), 'differentpassword')
+    await user.type(screen.getByLabelText(/^new password$/i), 'SecurePass!2026')
+    await user.type(screen.getByLabelText(/confirm new password/i), 'Different!2026')
     await user.click(screen.getByRole('button', { name: /secure my account/i }))
 
     expect(await screen.findByText('Passwords do not match.')).toBeInTheDocument()
@@ -82,12 +82,12 @@ describe('AccountSetup', () => {
 
       await waitFor(() => expect(mockedGetInvitationStatus).toHaveBeenCalledWith('invitation-token-123'))
 
-      await user.type(screen.getByLabelText(/^new password$/i), 'longenoughpassword')
-      await user.type(screen.getByLabelText(/confirm new password/i), 'longenoughpassword')
+      await user.type(screen.getByLabelText(/^new password$/i), 'SecurePass!2026')
+      await user.type(screen.getByLabelText(/confirm new password/i), 'SecurePass!2026')
       await user.click(screen.getByRole('button', { name: /secure my account/i }))
 
       await waitFor(() =>
-        expect(mockedAcceptInvitation).toHaveBeenCalledWith('invitation-token-123', 'longenoughpassword'),
+        expect(mockedAcceptInvitation).toHaveBeenCalledWith('invitation-token-123', 'SecurePass!2026'),
       )
       // The signed-in flow must not run for an invitation.
       expect(mockedSetPassword).not.toHaveBeenCalled()
@@ -125,8 +125,8 @@ describe('AccountSetup', () => {
       renderPage([invitationUrl])
 
       await waitFor(() => expect(mockedGetInvitationStatus).toHaveBeenCalled())
-      await user.type(screen.getByLabelText(/^new password$/i), 'longenoughpassword')
-      await user.type(screen.getByLabelText(/confirm new password/i), 'longenoughpassword')
+      await user.type(screen.getByLabelText(/^new password$/i), 'SecurePass!2026')
+      await user.type(screen.getByLabelText(/confirm new password/i), 'SecurePass!2026')
       await user.click(screen.getByRole('button', { name: /secure my account/i }))
 
       expect(await screen.findByText(/has already been used/i)).toBeInTheDocument()

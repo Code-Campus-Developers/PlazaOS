@@ -88,7 +88,7 @@ export function DevKit() {
         <Text variant="h2">Inputs</Text>
         <Card className="flex flex-col gap-4">
           <Input label="Email" placeholder="jane@example.com" />
-          <Input label="Password" type="password" helperText="Minimum 8 characters" />
+          <Input label="Password" type="password" helperText="12+ characters, uppercase, lowercase, number, and symbol" />
           <Input label="Amount" error="This field is required" />
         </Card>
       </section>

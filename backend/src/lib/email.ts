@@ -16,6 +16,10 @@ interface SendEmailInput {
   to: string
   subject: string
   html: string
+  attachments?: Array<{
+    filename: string
+    content: Buffer
+  }>
 }
 
 /**
@@ -44,7 +48,7 @@ export interface EmailDeliveryResult {
  * payment/reminder/webhook from completing successfully. Callers that must
  * not silently lose a message (e.g. account invitations) inspect `status`.
  */
-export async function sendEmailWithStatus({ to, subject, html }: SendEmailInput): Promise<EmailDeliveryResult> {
+export async function sendEmailWithStatus({ to, subject, html, attachments }: SendEmailInput): Promise<EmailDeliveryResult> {
   const resend = getClient()
   if (!resend) {
     console.log(JSON.stringify({ email: 'skipped (RESEND_API_KEY not configured)', to, subject }))
@@ -53,7 +57,16 @@ export async function sendEmailWithStatus({ to, subject, html }: SendEmailInput)
 
   try {
     // onboarding@resend.dev is Resend's no-verification-required sandbox sender.
-    await resend.emails.send({ from: process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev', to, subject, html })
+    await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL ?? 'onboarding@resend.dev',
+      to,
+      subject,
+      html,
+      ...(attachments?.length ? { attachments: attachments.map((attachment) => ({
+        filename: attachment.filename,
+        content: attachment.content,
+      })) } : {}),
+    })
     return { status: 'sent' }
   } catch (err) {
     console.error(JSON.stringify({ email: 'failed', to, subject }), err)

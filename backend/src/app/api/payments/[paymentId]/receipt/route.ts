@@ -30,7 +30,7 @@ export const GET = withErrorHandling(async (request: NextRequest, { params }: { 
     status: 200,
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `inline; filename="receipt-${payment.id}.pdf"`,
+      'Content-Disposition': `attachment; filename="receipt-${payment.id}.pdf"`,
     },
   })
 })

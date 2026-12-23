@@ -115,4 +115,21 @@ export const api = {
   patch: <T,>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>(path, { ...options, method: 'PATCH', body }),
   delete: <T,>(path: string, options?: RequestOptions) => request<T>(path, { ...options, method: 'DELETE' }),
+  async download(path: string, filename: string): Promise<void> {
+    if (!API_BASE_URL) throw new Error('VITE_API_BASE_URL is not set')
+    const headers = new Headers()
+    const token = getToken()
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+    const response = await fetch(`${API_BASE_URL}${path}`, { headers })
+    if (!response.ok) throw new ApiError(await extractErrorMessage(response), response.status)
+    const blob = await response.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(objectUrl)
+  },
 }

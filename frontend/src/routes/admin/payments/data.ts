@@ -51,6 +51,10 @@ export async function getPayment(paymentId: string): Promise<Payment> {
   return api.get<Payment>(`/payments/${paymentId}`)
 }
 
+export async function downloadPaymentReceipt(paymentId: string): Promise<void> {
+  await api.download(`/payments/${paymentId}/receipt`, `receipt-${paymentId}.pdf`)
+}
+
 /** A tenant's outstanding (non-paid) rent charge — used to build the rent-charge picker in PaymentNew. */
 export interface RentCharge {
   id: string
