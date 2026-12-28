@@ -1,5 +1,5 @@
 import { ApiError } from './api-error'
-import { uploadMaintenanceImage, type UploadedImage } from './cloudinary'
+import { uploadMaintenanceImage, uploadProfileImage, type UploadedImage } from './cloudinary'
 
 // Images are stored in Cloudinary, not on local disk/S3 — only the resulting
 // URL/public id is persisted in PostgreSQL (see BACKEND_BUILD_PLAN.md §6).
@@ -42,4 +42,25 @@ export async function saveMaintenanceImages(files: File[]): Promise<UploadedImag
     }
   }
   return uploads
+}
+
+export async function saveProfileImage(file: File): Promise<UploadedImage> {
+  if (file.size > MAX_FILE_BYTES) throw new ApiError('Profile photo must be 5MB or smaller', 400)
+
+  const buffer = Buffer.from(await file.arrayBuffer())
+  if (!isSupportedImage(buffer)) throw new ApiError('Profile photo must be a JPEG, PNG, or WebP image', 400)
+
+  try {
+    return await uploadProfileImage(buffer)
+  } catch (error) {
+    console.error('Profile image upload failed', error)
+    const status =
+      typeof error === 'object' && error !== null && 'http_code' in error && typeof error.http_code === 'number'
+        ? error.http_code
+        : undefined
+    if (status === 403) {
+      throw new ApiError('Cloudinary denied the upload. Check the account and upload permissions.', 502)
+    }
+    throw new ApiError('Profile photo upload failed. Check Cloudinary configuration and try again.', 502)
+  }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button, Card, Input, Text } from '../../components'
 import { useChangePassword } from '../../hooks/useChangePassword'
@@ -17,7 +17,8 @@ type PasswordFormValues = {
 }
 
 export function Profile() {
-  const { data: profile, isLoading, isError, refetch, update } = useProfile()
+  const { data: profile, isLoading, isError, refetch, update, uploadAvatar } = useProfile()
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const changePassword = useChangePassword()
   const { register, handleSubmit, setValue, formState } = useForm<FormValues>({
     defaultValues: { name: '', phone: '' },
@@ -54,6 +55,12 @@ export function Profile() {
     }
   }
 
+  function onPhotoSelected(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (file) uploadAvatar.mutate(file)
+  }
+
   return (
     <div className="mx-auto w-full max-w-7xl">
       <div className="mb-6 flex border-b-2 border-app-ink/15 pb-5">
@@ -70,11 +77,55 @@ export function Profile() {
           </div>
         ) : (
           <>
-            <div className="mb-4 grid grid-cols-1 gap-2">
-              <Text variant="h3">Assigned unit</Text>
-              <Text variant="body">{profile?.unit ?? '—'}</Text>
-              <Text variant="body">Lease: {profile?.leaseStart ?? '—'} to {profile?.leaseEnd ?? '—'}</Text>
+            <div className="mb-6 flex flex-wrap items-center gap-4 border-b border-app-ink/10 pb-5">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-app-ink bg-app-gold text-lg font-bold text-app-ink">
+                {profile?.profileImageUrl ? (
+                  <img src={profile.profileImageUrl} alt="Profile" className="h-full w-full object-cover" />
+                ) : (
+                  profile?.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <Text variant="h3">{profile?.name}</Text>
+                <Text variant="bodySmall" className="mt-1 text-slate-500">{profile?.email}</Text>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  onChange={onPhotoSelected}
+                />
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={uploadAvatar.isPending}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    {uploadAvatar.isPending ? 'Uploading…' : 'Change profile photo'}
+                  </Button>
+                  <Text variant="caption" className="text-slate-500">JPEG, PNG, or WebP · 5MB max</Text>
+                </div>
+                {uploadAvatar.isError ? (
+                  <Text variant="bodySmall" className="mt-2 text-danger">
+                    {uploadAvatar.error instanceof Error ? uploadAvatar.error.message : 'Unable to upload profile photo.'}
+                  </Text>
+                ) : null}
+              </div>
             </div>
+
+            {profile?.role === 'tenant' ? (
+              <div className="mb-6 grid grid-cols-1 gap-2 rounded-md bg-slate-50 p-4 sm:grid-cols-2">
+                <div>
+                  <Text variant="caption" className="text-slate-500">Assigned unit</Text>
+                  <Text variant="body">{profile.unit ?? '—'}</Text>
+                </div>
+                <div>
+                  <Text variant="caption" className="text-slate-500">Lease</Text>
+                  <Text variant="body">{profile.leaseStart ?? '—'} to {profile.leaseEnd ?? '—'}</Text>
+                </div>
+              </div>
+            ) : null}
 
             <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
             <Input label="Name" {...register('name', { required: true })} disabled={formState.isSubmitting} />

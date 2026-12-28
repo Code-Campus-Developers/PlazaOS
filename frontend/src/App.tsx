@@ -90,6 +90,7 @@ function AppRoutes() {
             existing "/admin" Dashboard link and role-redirect target working. */}
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<AdminDashboard />} />
+        <Route path="profile" element={<Profile />} />
         <Route path="units" element={<UnitsList />} />
         <Route path="units/new" element={<UnitNew />} />
         <Route path="units/:unitId" element={<UnitDetail />} />

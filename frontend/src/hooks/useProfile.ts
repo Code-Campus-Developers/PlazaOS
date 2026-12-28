@@ -13,5 +13,13 @@ export function useProfile() {
       queryClient.setQueryData(['profile'], profile)
     },
   })
-  return { ...query, update }
+  const uploadAvatar = useMutation({
+    mutationFn: (file: File) => profileService.uploadAvatar(file),
+    onSuccess: ({ profileImageUrl }) => {
+      queryClient.setQueryData(['profile'], (current: Awaited<ReturnType<typeof profileService.getProfile>> | undefined) =>
+        current ? { ...current, profileImageUrl } : current,
+      )
+    },
+  })
+  return { ...query, update, uploadAvatar }
 }

@@ -3,7 +3,7 @@
 // Run with: npm run test:cloudinary
 import 'dotenv/config'
 import { v2 as cloudinary } from 'cloudinary'
-import { uploadMaintenanceImage } from '../src/lib/cloudinary'
+import { uploadMaintenanceImage, uploadProfileImage } from '../src/lib/cloudinary'
 
 // 1x1 transparent PNG.
 const TEST_IMAGE = Buffer.from(
@@ -21,11 +21,18 @@ async function main() {
   const ping = await cloudinary.api.ping()
   console.log('Ping OK:', ping)
 
-  const uploaded = await uploadMaintenanceImage(TEST_IMAGE)
-  console.log('Upload OK:', uploaded)
-
-  await cloudinary.uploader.destroy(uploaded.publicId)
-  console.log('Cleanup OK — test image deleted.')
+  const uploadedImages = []
+  try {
+    uploadedImages.push(await uploadMaintenanceImage(TEST_IMAGE))
+    console.log('Maintenance upload OK.')
+    uploadedImages.push(await uploadProfileImage(TEST_IMAGE))
+    console.log('Profile upload OK.')
+  } finally {
+    for (const uploaded of uploadedImages) {
+      await cloudinary.uploader.destroy(uploaded.publicId)
+    }
+    if (uploadedImages.length) console.log('Cleanup OK — test images deleted.')
+  }
 }
 
 main().catch((err) => {

@@ -28,3 +28,14 @@ export async function uploadMaintenanceImage(buffer: Buffer): Promise<UploadedIm
     stream.end(buffer)
   })
 }
+
+export async function uploadProfileImage(buffer: Buffer): Promise<UploadedImage> {
+  ensureConfigured()
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream({ folder: 'plaza-os/profiles', resource_type: 'image' }, (err, result) => {
+      if (err || !result) return reject(err ?? new Error('Cloudinary upload failed'))
+      resolve({ url: result.secure_url, publicId: result.public_id })
+    })
+    stream.end(buffer)
+  })
+}

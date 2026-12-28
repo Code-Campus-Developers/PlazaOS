@@ -5,6 +5,8 @@ export interface Profile {
   name: string
   email: string
   phone?: string
+  profileImageUrl?: string | null
+  role?: 'admin' | 'tenant'
   unit?: string
   leaseStart?: string
   leaseEnd?: string
@@ -18,10 +20,16 @@ export interface UpdateProfileInput {
 
 export const profileService = {
   async getProfile(): Promise<Profile> {
-    return api.get<Profile>('/tenant/profile')
+    return api.get<Profile>('/profile')
   },
 
   async updateProfile(input: UpdateProfileInput): Promise<Profile> {
-    return api.patch<Profile>('/tenant/profile', input)
+    return api.patch<Profile>('/profile', input)
+  },
+
+  async uploadAvatar(file: File): Promise<{ profileImageUrl: string }> {
+    const form = new FormData()
+    form.append('file', file)
+    return api.post<{ profileImageUrl: string }>('/profile/avatar', form)
   },
 }

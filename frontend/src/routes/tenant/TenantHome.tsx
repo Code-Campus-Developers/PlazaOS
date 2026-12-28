@@ -51,7 +51,7 @@ export function TenantHome() {
   const rentSummary = getRentChargeSummary(rentCharges.data?.data ?? [])
 
   return (
-    <div className="page-container dashboard-font-plus-two">
+    <div className="page-container !pt-2 dashboard-font-plus-two">
       <div className="mb-7 flex flex-col gap-4 border-b-2 border-app-ink/15 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="border-l-4 border-app-gold pl-4">
           <Text variant="h1">Welcome back, {profile?.name ?? 'Tenant'}</Text>
@@ -67,8 +67,8 @@ export function TenantHome() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Card className="stat-card stat-primary h-full">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:items-start">
+        <Card padding={false} className="stat-card stat-primary">
           <Text variant="caption" className="text-slate-500">
             Rent Summary
           </Text>
@@ -97,21 +97,21 @@ export function TenantHome() {
                 {formatNaira(rentSummary.balance)}
               </Text>
             </div>
-            <div className="mt-2 grid grid-cols-4 gap-2 border-t border-slate-100 pt-3">
-              <div>
-                <Text variant="caption">Paid</Text>
+            <div className="mt-2 grid grid-cols-4 gap-1 border-t border-slate-100 pt-3">
+              <div className="min-w-0">
+                <Text variant="caption" className="block whitespace-nowrap text-[11px]">Paid</Text>
                 <Text variant="h3" className="text-success">{paymentSummary.paid}</Text>
               </div>
-              <div>
-                <Text variant="caption">Pending</Text>
+              <div className="min-w-0">
+                <Text variant="caption" className="block whitespace-nowrap text-[11px]">Pending</Text>
                 <Text variant="h3" className="text-warning">{paymentSummary.pending}</Text>
               </div>
-              <div>
-                <Text variant="caption">Failed</Text>
+              <div className="min-w-0">
+                <Text variant="caption" className="block whitespace-nowrap text-[11px]">Failed</Text>
                 <Text variant="h3" className="text-danger">{paymentSummary.failed}</Text>
               </div>
-              <div>
-                <Text variant="caption">Refunded</Text>
+              <div className="min-w-0">
+                <Text variant="caption" className="block whitespace-nowrap text-[11px]">Refunded</Text>
                 <Text variant="h3" className="text-slate-600">{paymentSummary.refunded}</Text>
               </div>
             </div>
