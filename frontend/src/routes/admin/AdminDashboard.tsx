@@ -54,7 +54,7 @@ export function AdminDashboard() {
   }, [queryClient, paymentsQuery.data?.data])
 
   return (
-    <div className="page-container">
+    <div className="page-container dashboard-font-plus-two">
       <PageHeader title="Dashboard" description="Plaza overview at a glance." />
 
       {summaryQuery.isError ? (

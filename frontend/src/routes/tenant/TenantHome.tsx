@@ -7,8 +7,10 @@ import { usePayments } from '../../hooks/usePayments'
 import { useMaintenance } from '../../hooks/useMaintenance'
 import { useAnnouncements } from '../../hooks/useAnnouncements'
 import { useNotifications } from '../../hooks/useNotifications'
+import { useRentCharges } from '../../hooks/useRentCharges'
 import type { Payment } from '../../lib/services/paymentService'
 import type { MaintenanceRequest } from '../../lib/services/maintenanceService'
+import { getRentChargeSummary } from '../../lib/services/rentChargeService'
 import { formatNaira } from '../../lib/formatNaira'
 
 const paymentColumns: TableColumn<Payment>[] = [
@@ -28,6 +30,7 @@ export function TenantHome() {
   const maintenance = useMaintenance()
   const announcements = useAnnouncements()
   const notifications = useNotifications()
+  const rentCharges = useRentCharges()
 
   const recentPayments = payments.data?.data.slice(0, 3) ?? []
   const recentMaintenance = maintenance.data?.data.slice(0, 3) ?? []
@@ -45,23 +48,10 @@ export function TenantHome() {
 
   // Next due date and balance are derived from pending/failed payments —
   // there's no dedicated "next due"/"balance" API field yet.
-  const nextDue = useMemo(() => {
-    const rows = payments.data?.data ?? []
-    const pending = rows.filter((p) => p.status === 'pending').sort((a, b) => a.date.localeCompare(b.date))
-    return pending[0]?.date
-  }, [payments.data])
-
-  const balance = useMemo(() => {
-    const rows = payments.data?.data ?? []
-    // A refunded payment's amount is owed again — the gateway returned the
-    // money and the rent charge went back to being due.
-    return rows
-      .filter((p) => p.status === 'pending' || p.status === 'failed' || p.status === 'refunded')
-      .reduce((sum, p) => sum + p.amount, 0)
-  }, [payments.data])
+  const rentSummary = getRentChargeSummary(rentCharges.data?.data ?? [])
 
   return (
-    <div className="page-container">
+    <div className="page-container dashboard-font-plus-two">
       <div className="mb-7 flex flex-col gap-4 border-b-2 border-app-ink/15 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div className="border-l-4 border-app-gold pl-4">
           <Text variant="h1">Welcome back, {profile?.name ?? 'Tenant'}</Text>
@@ -83,10 +73,10 @@ export function TenantHome() {
             Rent Summary
           </Text>
           <div className="mt-3 flex flex-col gap-2">
-            {payments.isError ? (
+            {rentCharges.isError ? (
               <div className="flex items-center justify-between">
-                <Text variant="bodySmall" className="text-danger">Failed to load payments summary.</Text>
-                <Button variant="secondary" onClick={() => payments.refetch()}>Retry</Button>
+                <Text variant="bodySmall" className="text-danger">Failed to load rent summary.</Text>
+                <Button variant="secondary" onClick={() => rentCharges.refetch()}>Retry</Button>
               </div>
             ) : null}
             <div className="flex items-center justify-between">
@@ -98,13 +88,13 @@ export function TenantHome() {
             <div className="flex items-center justify-between">
               <Text variant="body">Next due</Text>
               <Text variant="body" className="font-semibold text-slate-900">
-                {nextDue ?? '—'}
+                {formatDueCharge(rentSummary.nextDue?.dueDate)}
               </Text>
             </div>
             <div className="flex items-center justify-between">
               <Text variant="body">Balance</Text>
               <Text variant="body" className="font-semibold text-danger">
-                {formatNaira(balance)}
+                {formatNaira(rentSummary.balance)}
               </Text>
             </div>
             <div className="mt-2 grid grid-cols-4 gap-2 border-t border-slate-100 pt-3">
@@ -210,4 +200,9 @@ export function TenantHome() {
       </div>
     </div>
   )
+}
+
+function formatDueCharge(dueDate: string | undefined): string {
+  if (!dueDate) return '—'
+  return new Date(`${dueDate}T00:00:00`).toLocaleDateString()
 }

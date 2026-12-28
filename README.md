@@ -33,30 +33,39 @@ The two halves deploy to **different** platforms:
 | Component | Platform | Root Directory | Build / start |
 | --- | --- | --- | --- |
 | `frontend/` | **Vercel** (static hosting) | `frontend` | `npm run build` → `frontend/dist` (`frontend/vercel.json`) |
-| `backend/` | **Railway** (long-running Node process) | `backend` | `npm run build && npm start` → `next start -p $PORT` |
+| `backend/` | **Render** (long-running Node process) | `backend` | `npm run build && npm start` → `next start -p $PORT` |
+| PostgreSQL | **Supabase** | — | Configure its connection string as `DATABASE_URL` on Render |
 
-The backend runs on **Railway, not Vercel**: it is a persistent Node server rather than a
-serverless function, and its reminder sweep is driven by a Railway Cron Job instead of an
-in-process timer. `BACKEND_BUILD_PLAN.md` §12 and §13 record that decision and its
-rationale — treat them as the source of truth over this summary.
+The backend runs as a persistent Node service on Render, not as a serverless function. A
+separate Render Cron Job must call the secured reminder endpoint; reminders do not run on
+their own unless that job is configured.
 
 The halves are wired together by environment variables set on each platform:
 
-- **Frontend (Vercel):** `VITE_API_BASE_URL` = the Railway API's public URL + `/api`
-  (e.g. `https://plaza-os-api.up.railway.app/api`). The frontend build **fails** when this
+- **Frontend (Vercel):** `VITE_API_BASE_URL` = the Render API's public URL + `/api`
+  (e.g. `https://plazaos-api.onrender.com/api`). The frontend build **fails** when this
   is missing or empty, so set it on the Vercel project before the first deployment.
-- **Backend (Railway):** `CORS_ORIGIN` = comma-separated allow-list of browser origins
+- **Backend (Render):** `CORS_ORIGIN` = comma-separated allow-list of browser origins
   allowed to call the API — the local Vite dev origin plus the Vercel frontend's production
   origin (never `*`); `FRONTEND_URL` = the frontend's public base URL, used to build
-  password-reset links.
+  password-reset links. Set `DATABASE_URL`, `JWT_SECRET`, and `CRON_SECRET` privately in
+  the Render service environment. Add `RESEND_API_KEY` and `RESEND_FROM_EMAIL` to enable
+  transactional emails; configure Paystack and Cloudinary keys to enable those integrations.
 
-Also provisioned on Railway: managed PostgreSQL, and a **Cron Job** that `POST`s `/api/cron/process-reminders`
-with `Authorization: Bearer <CRON_SECRET>` on the desired cadence, with automated backups covering the payment history.
-The health check targets `GET /api/health` (unauthenticated; reports PostgreSQL connectivity),
-and `npm start` binds the host-assigned `PORT`, falling back to `4000` locally.
+Create a **Render Cron Job** using this repository with root directory `backend/`, a daily
+schedule, and command:
+
+```bash
+curl --fail-with-body --request POST "$API_BASE_URL/cron/process-reminders" \
+  --header "Authorization: Bearer $CRON_SECRET"
+```
+
+Set `API_BASE_URL` on that job to the backend URL ending in `/api`, and set the same strong
+`CRON_SECRET` on both the web service and the Cron Job. Configure database backups in
+Supabase. The health check targets `GET /api/health`.
 
 Never commit a `.env` file — only `.env.example` is tracked. Set `DATABASE_URL` privately
-in the local environment and Railway service settings.
+in the local environment and Render service settings.
 
 ## Folder Structure
 

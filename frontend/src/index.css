@@ -123,4 +123,34 @@
   .interactive-card {
     @apply transition-all duration-200 ease-out hover:shadow-md hover:-translate-y-0.5;
   }
+
+  .dashboard-mockup {
+    container-type: inline-size;
+  }
+
+  .dashboard-mockup-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  @container (min-width: 720px) {
+    .dashboard-mockup-stats {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
 }
+
+.dashboard-font-plus-two [class~="text-xs"] { font-size: 14px !important; }
+.dashboard-font-plus-two [class~="text-sm"] { font-size: 16px !important; }
+.dashboard-font-plus-two [class~="text-base"] { font-size: 18px !important; }
+.dashboard-font-plus-two [class~="text-lg"] { font-size: 20px !important; }
+.dashboard-font-plus-two [class~="text-xl"] { font-size: 22px !important; }
+.dashboard-font-plus-two [class~="text-2xl"] { font-size: 26px !important; }
+.dashboard-font-plus-two [class~="text-[10px]"] { font-size: 12px !important; }
+.dashboard-font-plus-two [class~="text-[12px]"] { font-size: 14px !important; }
+.dashboard-font-plus-two [class~="text-[13px]"] { font-size: 15px !important; }
+.dashboard-font-plus-two [class~="text-[14px]"] { font-size: 16px !important; }
+.dashboard-font-plus-two [class~="text-[15px]"] { font-size: 17px !important; }
+.dashboard-font-plus-two [class~="text-[16px]"] { font-size: 18px !important; }
+.dashboard-font-plus-two [class~="text-[28px]"] { font-size: 30px !important; }

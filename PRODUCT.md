@@ -42,10 +42,11 @@ Tenant accounts are created by the admin — see Account Setup below. There is n
 | Unit & tenant management | Admin creates/assigns units and tenant accounts |
 | Rent & lease tracking | Lease terms (rent amount, start date, end date, due date) stored as structured data — no lease document uploads |
 | Payments | Tenant pays via gateway (`/tenant/payments/new`); admin can log offline payments (`/admin/payments/new`) |
+| Reports & analytics | Admin reviews occupancy, tenant, payment, rent-balance, and maintenance summaries for a selected date range; reports can be exported as CSV |
 | Maintenance requests | Tenant submits with image upload; admin tracks and updates status |
 | Announcements | Admin-posted, visible to all or selected tenants |
-| Reminders | Automatic processing via `node-cron`, running in-process on the backend's persistent Node server. Admin can also send manual reminders to one tenant, a group, or everyone |
-| Notifications | In-app for both Admin and Tenant; major events (payments, rent reminders, maintenance updates, important announcements, scheduled reminders) may also trigger email notifications |
+| Reminders | A scheduled Render Cron Job calls the secured reminder-processing endpoint to create/send due reminders. Admin can also send manual reminders to one tenant, a group, or everyone |
+| Notifications | In-app for both Admin and Tenant; payment events, rent reminders, maintenance status changes, announcements, and scheduled reminders can trigger email when Resend is configured |
 | Receipts | Downloadable, tied to individual payments |
 | Calendar | Admin manages events; tenants have a read view of relevant dates |
 
@@ -86,6 +87,7 @@ Next.js is used only for backend API routes in this project — it renders no pa
 - `/admin/payments`
 - `/admin/payments/new`
 - `/admin/payments/:paymentId`
+- `/admin/reports`
 - `/admin/maintenance`
 - `/admin/maintenance/:requestId`
 - `/admin/announcements`

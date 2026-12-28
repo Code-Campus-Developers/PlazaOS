@@ -25,7 +25,7 @@ const SIDEBAR_ITEMS = [
 
 export function DashboardMockup() {
   return (
-    <div className="overflow-hidden rounded-lg border-2 border-app-ink bg-app-paper shadow-button">
+    <div className="dashboard-mockup overflow-hidden rounded-lg border-2 border-app-ink bg-app-paper shadow-button">
       <div className="flex items-center justify-between border-b-2 border-app-ink bg-app-paper px-4 py-3">
         <div className="flex items-center gap-2">
           <img src="/PlazaOS%20logo.png" alt="PlazaOS" className="h-8 w-auto" />
@@ -51,11 +51,11 @@ export function DashboardMockup() {
         </aside>
 
         <div className="flex-1 p-4">
-          <div className="mb-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="dashboard-mockup-stats mb-4">
             {STATS.map((stat) => (
-              <div key={stat.label} className="rounded-md border-2 border-app-ink bg-app-paper p-3 shadow-card">
+              <div key={stat.label} className="min-w-0 rounded-md border-2 border-app-ink bg-app-paper p-3 shadow-card">
                 <div className="text-xs font-medium text-app-ink/65">{stat.label}</div>
-                <div className="mt-1 font-display text-lg font-bold text-app-ink">{stat.value}</div>
+                <div className="mt-1 break-words font-display text-base font-bold text-app-ink">{stat.value}</div>
                 <div className="mt-1 text-xs font-semibold text-success">{stat.change}</div>
               </div>
             ))}

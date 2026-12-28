@@ -1,46 +1,27 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/create-next-app).
+Plaza OS's backend is a Next.js API-only service using Prisma and PostgreSQL.
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
+npm run db:generate
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:4000](http://localhost:4000) with your browser to see the result.
-
-You can start editing the page by modifying `app/route.ts`. The page auto-updates as you edit the file.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The API is available at `http://localhost:4000/api`. Copy `.env.example` to `.env` and set
+the local database connection before using data-backed routes.
 
 ## Deployment
 
-The backend deploys to **Railway**, not Vercel: it is a persistent Node server rather than
-a serverless function, and its reminder sweep is driven by a Railway Cron Job instead of an
-in-process timer. `BACKEND_BUILD_PLAN.md` §12 and §13 record that decision and its
-rationale — treat them as the source of truth over this summary.
+The API is deployed to **Render** as a persistent Node web service. PostgreSQL is hosted by
+**Supabase**. The frontend is deployed separately to Vercel.
 
-- **Start command:** `npm run build && npm start` — `npm start` runs `scripts/start.js`, which
-  listens on the host's `PORT` (Railway assigns one dynamically) and falls back to `4000`
-  locally. See `backend/railway.json`.
+- **Root directory:** `backend/`
+- **Build command:** `npm install && npm run build`
+- **Start command:** `npm start` — the server listens on the host's `PORT` and falls back to
+  `4000` locally.
 - **Health check:** `GET /api/health` (unauthenticated; reports PostgreSQL connectivity)
-- **Cron Job:** `POST /api/cron/process-reminders` with `Authorization: Bearer <CRON_SECRET>`
-- **Database:** managed PostgreSQL — configure `DATABASE_URL` in the Railway service
-  variables and use automated backups for payment history
+- **Database:** set the Supabase PostgreSQL connection string as `DATABASE_URL` in Render.
 
 ## PostgreSQL setup
 
@@ -49,16 +30,19 @@ The Prisma schema is in `prisma/schema.prisma`. Apply checked-in migrations with
 `npm run bootstrap:admin`. The application data has been migrated to PostgreSQL; runtime
 services use Prisma and `DATABASE_URL`.
 
-The Railway service's **Root Directory must be `backend/`** — that is where
-`railway.json` and `package.json` live, and Railway reads `railway.json` from the service
-root. `railway.json` pins the start command to `npm start` and the health check to
-`/api/health`; both can equally be set in the Railway dashboard instead.
+Automatic reminders require a separate Render Cron Job. Set its `API_BASE_URL` to the
+backend URL ending in `/api`, and configure a strong `CRON_SECRET` on both the Cron Job and
+the web service. Run this command on the desired schedule:
 
-Environment variables are documented in `backend/.env.example`; set them as Railway service
-variables. The frontend's production origin must be listed in `CORS_ORIGIN`, and
-`FRONTEND_URL` must be the frontend's public base URL (it is used to build
-password-reset links). The frontend itself is deployed to Vercel — see the Deployment
-section of the repository README.
+```bash
+curl --fail-with-body --request POST "$API_BASE_URL/cron/process-reminders" \
+  --header "Authorization: Bearer $CRON_SECRET"
+```
+
+Set the remaining environment variables from `.env.example` in Render, including the
+frontend production origin in `CORS_ORIGIN` and the frontend's public base URL in
+`FRONTEND_URL`. Add provider keys (`RESEND_API_KEY`, Paystack, Cloudinary) in the Render
+dashboard to enable email, online payments, and image uploads. Never commit real credentials.
 
 ## API Routes
 

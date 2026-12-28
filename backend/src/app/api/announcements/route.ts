@@ -3,6 +3,7 @@ import type { Announcement as AnnouncementRecord } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
+import { escapeHtml, sendEmail } from '@/lib/email'
 import { parsePageParams } from '@/lib/list-query'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
@@ -82,6 +83,25 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
       },
     },
   })
+
+  try {
+    const recipients = await prisma.user.findMany({
+      where: {
+        role: 'tenant',
+        status: 'active',
+        ...(parsed.data.audience === 'selected' ? { id: { in: audienceTenantIds } } : {}),
+      },
+      select: { email: true },
+    })
+    const body = escapeHtml(parsed.data.body).replace(/\r?\n/g, '<br>')
+    await Promise.all(recipients.map(({ email }) => sendEmail({
+      to: email,
+      subject: `Plaza OS announcement: ${parsed.data.title}`,
+      html: `<h2>${escapeHtml(parsed.data.title)}</h2><p>${body}</p>`,
+    })))
+  } catch (error) {
+    console.error('Failed to send announcement emails', error)
+  }
 
   return NextResponse.json({ success: true, id: doc.id })
 })

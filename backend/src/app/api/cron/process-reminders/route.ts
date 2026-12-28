@@ -4,7 +4,7 @@ import { processReminders } from '@/lib/process-reminders'
 import { createAutomaticRentReminders } from '@/lib/auto-rent-reminders'
 import { withErrorHandling } from '@/lib/route-handler'
 
-// Triggered by Railway's Cron Job feature hitting this endpoint on a schedule
+// Triggered by the configured hosting platform's Cron Job hitting this endpoint on a schedule
 // (not an in-process `node-cron` timer — see BACKEND_BUILD_PLAN.md §8), so
 // auth is a shared secret rather than a tenant/admin JWT.
 export const POST = withErrorHandling(async (request: NextRequest) => {

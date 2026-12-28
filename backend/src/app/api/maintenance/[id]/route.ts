@@ -3,6 +3,7 @@ import type { MaintenanceRequest as MaintenanceRecord } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
+import { escapeHtml, sendEmail } from '@/lib/email'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
 export { corsOptions as OPTIONS }
@@ -69,6 +70,24 @@ export const PATCH = withErrorHandling(async (request: NextRequest, { params }: 
     where: { id },
     data: { ...parsed.data, status: nextStatus, resolvedAt },
   })
+
+  if (nextStatus !== doc.status) {
+    try {
+      const tenant = await prisma.user.findUnique({
+        where: { id: doc.tenantId },
+        select: { email: true },
+      })
+      if (tenant?.email) {
+        await sendEmail({
+          to: tenant.email,
+          subject: `Maintenance request update: ${doc.title}`,
+          html: `<p>Your maintenance request <strong>${escapeHtml(doc.title)}</strong> is now <strong>${escapeHtml(nextStatus.replace('_', ' '))}</strong>.</p>`,
+        })
+      }
+    } catch (error) {
+      console.error('Failed to send maintenance status email', error)
+    }
+  }
 
   return NextResponse.json(toPublicRequest(updated))
 })

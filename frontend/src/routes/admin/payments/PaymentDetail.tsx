@@ -7,7 +7,8 @@ import { DetailField } from '../components/DetailField'
 import { PageHeader } from '../components/PageHeader'
 import type { Payment, PaymentMethod, PaymentStatus } from '../data/types'
 import { formatNaira } from '../../../lib/formatNaira'
-import { downloadPaymentReceipt, getPayment } from './data'
+import { api } from '../../../lib/api'
+import { getPayment } from './data'
 
 const statusLabel: Record<PaymentStatus, string> = {
   paid: 'Paid',
@@ -109,17 +110,38 @@ export function PaymentDetail() {
         {payment.note ? <DetailField label="Note">{payment.note}</DetailField> : null}
         <DetailField label="Receipt">
           {payment.receiptAvailable ? (
-            <Button
-              variant="secondary"
-              onClick={() => void downloadPaymentReceipt(payment.id).catch(() => setLoadError(true))}
-            >
-              Download receipt
-            </Button>
+            <ReceiptDownload paymentId={payment.id} />
           ) : (
             'Not available yet'
           )}
         </DetailField>
       </Card>
+    </div>
+  )
+}
+
+function ReceiptDownload({ paymentId }: { paymentId: string }) {
+  const [downloading, setDownloading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function handleDownload() {
+    setDownloading(true)
+    setError('')
+    try {
+      await api.download(`/payments/${encodeURIComponent(paymentId)}/receipt`, `receipt-${paymentId}.pdf`)
+    } catch {
+      setError('Unable to download the receipt. Please try again.')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  return (
+    <div>
+      <Button variant="secondary" loading={downloading} onClick={() => void handleDownload()}>
+        Download receipt
+      </Button>
+      {error ? <Text variant="caption" className="mt-2 text-danger">{error}</Text> : null}
     </div>
   )
 }

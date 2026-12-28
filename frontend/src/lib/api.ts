@@ -39,11 +39,13 @@ async function extractErrorMessage(response: Response): Promise<string> {
 
 interface RequestOptions extends Omit<RequestInit, 'body'> {
   body?: unknown
+  responseType?: 'json' | 'blob'
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers(options.headers)
   const isFormData = options.body instanceof FormData
+  const { responseType = 'json', ...fetchOptions } = options
   if (!isFormData) {
     // Let the browser set Content-Type (incl. multipart boundary) for FormData bodies.
     headers.set('Content-Type', 'application/json')
@@ -61,17 +63,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     )
   }
 
-  if (!API_BASE_URL) {
-    throw new Error(
-      'VITE_API_BASE_URL is not set, so the API base URL is undefined and requests would be sent to ' +
-        'the wrong origin. Set VITE_API_BASE_URL (see frontend/.env.example) and rebuild the frontend.',
-    )
-  }
-
   let response: Response
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
+      ...fetchOptions,
       headers,
       body: isFormData ? (options.body as FormData) : options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: AbortSignal.timeout(15000),
@@ -103,7 +98,23 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     return undefined as T
   }
 
+  if (responseType === 'blob') {
+    return (await response.blob()) as T
+  }
+
   return (await response.json()) as T
+}
+
+async function download(path: string, filename: string): Promise<void> {
+  const blob = await request<Blob>(path, { method: 'GET', responseType: 'blob' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
 }
 
 export const api = {
@@ -115,21 +126,5 @@ export const api = {
   patch: <T,>(path: string, body?: unknown, options?: RequestOptions) =>
     request<T>(path, { ...options, method: 'PATCH', body }),
   delete: <T,>(path: string, options?: RequestOptions) => request<T>(path, { ...options, method: 'DELETE' }),
-  async download(path: string, filename: string): Promise<void> {
-    if (!API_BASE_URL) throw new Error('VITE_API_BASE_URL is not set')
-    const headers = new Headers()
-    const token = getToken()
-    if (token) headers.set('Authorization', `Bearer ${token}`)
-    const response = await fetch(`${API_BASE_URL}${path}`, { headers })
-    if (!response.ok) throw new ApiError(await extractErrorMessage(response), response.status)
-    const blob = await response.blob()
-    const objectUrl = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = objectUrl
-    link.download = filename
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    URL.revokeObjectURL(objectUrl)
-  },
+  download,
 }

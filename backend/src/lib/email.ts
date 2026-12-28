@@ -4,7 +4,7 @@ let client: Resend | null = null
 
 function getClient(): Resend | null {
   const apiKey = process.env.RESEND_API_KEY
-  // Unset/placeholder key (no real Resend account in this sandbox) — skip
+  // Unset/placeholder key — skip
   // sending rather than throw, so email is never on the critical path for a
   // payment/reminder to succeed (per BACKEND_BUILD_PLAN.md §9).
   if (!apiKey || apiKey === 're_replace_me') return null

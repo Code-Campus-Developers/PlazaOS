@@ -8,6 +8,7 @@ import { AdminCalendar } from './routes/admin/calendar/AdminCalendar'
 import { CalendarNew } from './routes/admin/calendar/CalendarNew'
 import { Announcements as AdminAnnouncements } from './routes/admin/announcements/Announcements'
 import { Notifications as AdminNotifications } from './routes/admin/notifications/Notifications'
+import { Reports } from './routes/admin/Reports'
 import { MaintenanceDetail } from './routes/admin/maintenance/MaintenanceDetail'
 import { MaintenanceList } from './routes/admin/maintenance/MaintenanceList'
 import { PaymentDetail } from './routes/admin/payments/PaymentDetail'
@@ -98,6 +99,7 @@ function AppRoutes() {
         <Route path="payments" element={<PaymentsList />} />
         <Route path="payments/new" element={<PaymentNew />} />
         <Route path="payments/:paymentId" element={<PaymentDetail />} />
+        <Route path="reports" element={<Reports />} />
         <Route path="maintenance" element={<MaintenanceList />} />
         <Route path="maintenance/:requestId" element={<MaintenanceDetail />} />
         <Route path="announcements" element={<AdminAnnouncements />} />

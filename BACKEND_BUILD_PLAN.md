@@ -1,5 +1,9 @@
 # Plaza OS — Backend Build Plan
 
+> Historical implementation plan: its Railway deployment references predate the current
+> production setup. Current operations use Render for the API, Supabase for PostgreSQL, and
+> a Render Cron Job for reminders; follow the repository and backend READMEs for deployment.
+
 **Sources:** [PRODUCT.md](PRODUCT.md), [README.md](README.md), [AUDIT.md](AUDIT.md), and the actual frontend contract already encoded in `src/lib/services/*.ts`, `src/routes/admin/**/data.ts`, and the `// TODO: ... once the backend is reachable` comments scattered through `src/routes/admin`.
 **Scope:** The existing separate backend project — Next.js (API routes only, no pages) + PostgreSQL via Prisma, run as a persistent Node server. The frontend calls the backend through the existing `api.*` contracts.
 **Non-goals:** No frontend code changes are part of this plan (the frontend already treats every endpoint below as its target contract — see the `TODO` comments in `src/routes/admin/**/data.ts` and the real `api.*` calls in `src/lib/services/*.ts`). No new roles, routes, or features beyond what `PRODUCT.md` describes.

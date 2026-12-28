@@ -10,6 +10,15 @@ export interface RentCharge {
   status: RentChargeStatus
 }
 
+export function getRentChargeSummary(charges: RentCharge[]): { nextDue?: RentCharge; balance: number } {
+  const unpaid = charges.filter((charge) => charge.status !== 'paid')
+  const nextDue = unpaid.slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
+  return {
+    nextDue,
+    balance: unpaid.reduce((sum, charge) => sum + charge.amount, 0),
+  }
+}
+
 export const rentChargeService = {
   async list(): Promise<{ data: RentCharge[] }> {
     return api.get('/tenant/rent-charges')

@@ -132,8 +132,8 @@ export function Landing() {
                 </div>
               </div>
               <div className="relative mx-auto w-full max-w-2xl lg:pl-6">
-                <div className="absolute -bottom-3 -right-3 h-full w-full border-2 border-app-ink bg-app-gold" />
-                <div className="relative">
+                <div aria-hidden="true" className="pointer-events-none absolute -bottom-3 -right-3 z-0 h-full w-full border-2 border-app-ink bg-app-gold" />
+                <div className="relative z-10">
                   <DashboardMockup />
                 </div>
               </div>
@@ -211,8 +211,10 @@ export function Landing() {
               </p>
             </div>
             <div className="relative mx-auto max-w-6xl">
-              <div className="absolute -bottom-3 -right-3 h-full w-full border-2 border-app-ink bg-app-gold" />
-              <DashboardMockup />
+              <div aria-hidden="true" className="pointer-events-none absolute -bottom-3 -right-3 z-0 h-full w-full border-2 border-app-ink bg-app-gold" />
+              <div className="relative z-10">
+                <DashboardMockup />
+              </div>
             </div>
           </div>
         </section>

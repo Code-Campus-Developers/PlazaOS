@@ -49,4 +49,15 @@ describe('api 401 handling', () => {
     expect(getToken()).toBe('some-token')
     expect(window.location.href).toBe('')
   })
+
+  it('returns binary responses as blobs for authenticated downloads', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(new Blob(['receipt-pdf']), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const blob = await api.get<Blob>('/payments/payment-1/receipt', { responseType: 'blob' })
+
+    expect(blob).toBeInstanceOf(Blob)
+    expect(await blob.text()).toBe('receipt-pdf')
+    expect(fetchMock.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer some-token')
+  })
 })

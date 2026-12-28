@@ -3,12 +3,15 @@ import { NextRequest } from 'next/server'
 import { DELETE, GET, PATCH } from '@/app/api/maintenance/[id]/route'
 import { signToken } from '@/lib/jwt'
 import { prisma } from '@/lib/prisma'
+import { sendEmail } from '@/lib/email'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     maintenanceRequest: { findUnique: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+    user: { findUnique: vi.fn() },
   },
 }))
+vi.mock('@/lib/email', () => ({ escapeHtml: (value: string) => value, sendEmail: vi.fn() }))
 
 function adminRequest(method: string, body?: unknown) {
   const token = signToken({ sub: 'admin-1', role: 'admin' })
@@ -102,6 +105,21 @@ describe('PATCH /maintenance/:id', () => {
       where: { id: 'req-1' },
       data: expect.objectContaining({ status: 'in_progress' }),
     })
+  })
+
+  it('emails the tenant when the maintenance status changes', async () => {
+    const doc = baseDoc()
+    vi.mocked(prisma.maintenanceRequest.findUnique).mockResolvedValue(doc as never)
+    vi.mocked(prisma.maintenanceRequest.update).mockResolvedValue({ ...doc, status: 'in_progress' } as never)
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: 'jane@example.com' } as never)
+
+    const response = await PATCH(adminRequest('PATCH', { status: 'in_progress' }), { params: Promise.resolve({ id: 'req-1' }) })
+
+    expect(response.status).toBe(200)
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
+      to: 'jane@example.com',
+      subject: 'Maintenance request update: Leaky faucet',
+    }))
   })
 
   it('auto-sets resolvedAt to today when status becomes resolved with no explicit resolvedAt', async () => {
