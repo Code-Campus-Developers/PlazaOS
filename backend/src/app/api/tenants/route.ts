@@ -127,7 +127,9 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   })
 
   if (rentStatus && rentStatus !== 'all') {
-    tenants = tenants.filter((tenant) => tenant.rentStatus === rentStatus)
+    tenants = tenants.filter((tenant) => rentStatus === 'outstanding'
+      ? tenant.rentStatus === 'due' || tenant.rentStatus === 'overdue'
+      : tenant.rentStatus === rentStatus)
   }
 
   tenants.sort((a, b) => {

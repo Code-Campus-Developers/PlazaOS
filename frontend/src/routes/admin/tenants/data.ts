@@ -6,7 +6,7 @@ export type SortDirection = 'asc' | 'desc'
 
 export interface GetTenantsParams {
   search?: string
-  rentStatus?: 'all' | RentStatus
+  rentStatus?: 'all' | RentStatus | 'outstanding'
   accountStatus?: 'all' | AccountStatus
   tenantStatus?: 'current' | 'active' | 'inactive' | 'archived' | 'all'
   sortBy?: TenantSortField

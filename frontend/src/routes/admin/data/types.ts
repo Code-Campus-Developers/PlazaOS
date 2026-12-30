@@ -58,7 +58,7 @@ export interface Payment {
   receiptAvailable: boolean
 }
 
-export type MaintenancePriority = 'low' | 'medium' | 'high'
+export type MaintenancePriority = 'low' | 'medium' | 'high' | 'urgent'
 
 export interface MaintenanceRequest {
   id: string

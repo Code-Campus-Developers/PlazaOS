@@ -8,6 +8,8 @@ export interface GetMaintenanceRequestsParams {
   search?: string
   status?: 'all' | MaintenanceStatus
   priority?: 'all' | MaintenancePriority
+  from?: string
+  to?: string
   sortBy?: MaintenanceSortField
   sortDir?: SortDirection
   page?: number
@@ -27,11 +29,13 @@ export interface GetMaintenanceRequestsResult {
  * this. Calls `GET /maintenance?search=&status=&priority=&sortBy=&sortDir=&page=&pageSize=`;
  */
 export async function getMaintenanceRequests(params: GetMaintenanceRequestsParams = {}): Promise<GetMaintenanceRequestsResult> {
-  const { search = '', status = 'all', priority = 'all', sortBy = 'createdAt', sortDir = 'asc', page = 1, pageSize = 20 } = params
+  const { search = '', status = 'all', priority = 'all', from, to, sortBy = 'createdAt', sortDir = 'asc', page = 1, pageSize = 20 } = params
   const query = new URLSearchParams()
   if (search) query.set('search', search)
   if (status !== 'all') query.set('status', status)
   if (priority !== 'all') query.set('priority', priority)
+  if (from) query.set('from', from)
+  if (to) query.set('to', to)
   query.set('sortBy', sortBy)
   query.set('sortDir', sortDir)
   query.set('page', String(page))

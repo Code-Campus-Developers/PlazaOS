@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Text } from '../../components'
 import { api } from '../../lib/api'
@@ -57,13 +58,23 @@ function downloadCsv(report: AdminReport) {
   URL.revokeObjectURL(url)
 }
 
-function Metric({ label, value }: { label: string; value: string | number }) {
-  return (
-    <Card>
+function Metric({ label, value, to }: { label: string; value: string | number; to?: string }) {
+  const card = (
+    <Card className={to ? 'transition-colors group-hover:border-primary/50 group-hover:shadow-md' : ''}>
       <Text variant="caption" className="text-slate-500">{label}</Text>
-      <Text variant="h2" className="mt-2">{value}</Text>
+      <Text variant="h2" className="mt-2 group-hover:text-primary">{value}</Text>
     </Card>
   )
+  return to ? (
+    <Link to={to} className="group block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2" aria-label={`View details for ${label}`}>
+      {card}
+    </Link>
+  ) : card
+}
+
+function periodQuery(from: string, to: string, filters: Record<string, string> = {}): string {
+  const query = new URLSearchParams({ from, to, ...filters })
+  return `?${query.toString()}`
 }
 
 export function Reports() {
@@ -131,12 +142,16 @@ export function Reports() {
           <section aria-label="Plaza overview">
             <Text variant="h3" className="mb-3">Plaza overview</Text>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <Metric label="Total units" value={report.data.units.total} />
-              <Metric label="Occupied units" value={report.data.units.occupied} />
-              <Metric label="Vacant units" value={report.data.units.vacant} />
-              <Metric label="Total tenants" value={report.data.tenants.total} />
-              <Metric label="Active tenants" value={report.data.tenants.active} />
-              <Metric label={`Outstanding rent (${report.data.rent.outstandingChargeCount} charges)`} value={formatNaira(report.data.rent.outstandingRent)} />
+              <Metric label="Total units" value={report.data.units.total} to="/admin/units" />
+              <Metric label="Occupied units" value={report.data.units.occupied} to="/admin/units?status=occupied" />
+              <Metric label="Vacant units" value={report.data.units.vacant} to="/admin/units?status=vacant" />
+              <Metric label="Total tenants" value={report.data.tenants.total} to="/admin/tenants?tenantStatus=current" />
+              <Metric label="Active tenants" value={report.data.tenants.active} to="/admin/tenants?tenantStatus=active" />
+              <Metric
+                label={`Outstanding rent (${report.data.rent.outstandingChargeCount} charges)`}
+                value={formatNaira(report.data.rent.outstandingRent)}
+                to="/admin/tenants?tenantStatus=all&rentStatus=outstanding"
+              />
             </div>
           </section>
 
@@ -144,7 +159,7 @@ export function Reports() {
             <Text variant="h3" className="mb-3">Rent billed Â· {from} to {endDate}</Text>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Metric label={`${report.data.rent.chargesDueInPeriod} charges due in period`} value={formatNaira(report.data.rent.billedInPeriod)} />
-              <Metric label="Current outstanding balance" value={formatNaira(report.data.rent.outstandingRent)} />
+              <Metric label="Current outstanding balance" value={formatNaira(report.data.rent.outstandingRent)} to="/admin/tenants?tenantStatus=all&rentStatus=outstanding" />
             </div>
           </section>
 
@@ -156,6 +171,7 @@ export function Reports() {
                   key={status}
                   label={`${status[0].toUpperCase()}${status.slice(1)} (${report.data.payments[status].count})`}
                   value={formatNaira(report.data.payments[status].amount)}
+                  to={`/admin/payments${periodQuery(from, endDate, { status })}`}
                 />
               ))}
             </div>
@@ -169,6 +185,7 @@ export function Reports() {
                   key={method}
                   label={`${method.replace('_', ' ')} (${report.data.paymentMethods[method].count})`}
                   value={formatNaira(report.data.paymentMethods[method].amount)}
+                  to={`/admin/payments${periodQuery(from, endDate, { status: 'paid', method })}`}
                 />
               ))}
             </div>
@@ -177,14 +194,19 @@ export function Reports() {
           <section aria-label="Maintenance for selected period">
             <Text variant="h3" className="mb-3">Maintenance · {from} to {endDate}</Text>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Metric label="Open" value={report.data.maintenance.open} />
-              <Metric label="In progress" value={report.data.maintenance.inProgress} />
-              <Metric label="Resolved" value={report.data.maintenance.resolved} />
+              <Metric label="Open" value={report.data.maintenance.open} to={`/admin/maintenance${periodQuery(from, endDate, { status: 'open' })}`} />
+              <Metric label="In progress" value={report.data.maintenance.inProgress} to={`/admin/maintenance${periodQuery(from, endDate, { status: 'in_progress' })}`} />
+              <Metric label="Resolved" value={report.data.maintenance.resolved} to={`/admin/maintenance${periodQuery(from, endDate, { status: 'resolved' })}`} />
             </div>
             <Text variant="bodySmall" className="mb-2 mt-4 text-slate-500">Requests by priority in the selected period</Text>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {(['low', 'medium', 'high', 'urgent'] as const).map((priority) => (
-                <Metric key={priority} label={priority} value={report.data.maintenanceByPriority[priority]} />
+                <Metric
+                  key={priority}
+                  label={priority}
+                  value={report.data.maintenanceByPriority[priority]}
+                  to={`/admin/maintenance${periodQuery(from, endDate, { priority })}`}
+                />
               ))}
             </div>
           </section>

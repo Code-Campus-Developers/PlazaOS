@@ -35,11 +35,22 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const search = searchParams.get('search')?.trim() ?? ''
   const status = searchParams.get('status')
   const priority = searchParams.get('priority')
+  const from = searchParams.get('from')
+  const to = searchParams.get('to')
   const sortBy = searchParams.get('sortBy') ?? 'createdAt'
   const sortDir = searchParams.get('sortDir') === 'desc' ? 'desc' : 'asc'
   const { page, pageSize } = parsePageParams(searchParams)
 
   if (!SORT_FIELDS.includes(sortBy as (typeof SORT_FIELDS)[number])) throw new ApiError(`Invalid sortBy: ${sortBy}`, 400)
+  if ((from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) || (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) || (from && to && from > to)) {
+    throw new ApiError('Invalid maintenance date range', 400)
+  }
+  const endExclusive = to ? new Date(`${to}T00:00:00.000Z`) : undefined
+  endExclusive?.setUTCDate(endExclusive.getUTCDate() + 1)
+  const createdAt = from || to ? {
+    ...(from && { gte: new Date(`${from}T00:00:00.000Z`) }),
+    ...(endExclusive && { lt: endExclusive }),
+  } : undefined
 
   const where = {
     ...(search && {
@@ -50,6 +61,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     }),
     ...(status && status !== 'all' && { status }),
     ...(priority && priority !== 'all' && { priority }),
+    ...(createdAt && { createdAt }),
   }
 
   const [docs, total] = await Promise.all([

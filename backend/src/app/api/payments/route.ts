@@ -39,12 +39,17 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const search = searchParams.get('search')?.trim() ?? ''
   const status = searchParams.get('status')
   const method = searchParams.get('method')
+  const from = searchParams.get('from')
+  const to = searchParams.get('to')
   const sortBy = searchParams.get('sortBy') ?? 'date'
   const sortDir = searchParams.get('sortDir') === 'desc' ? 'desc' : 'asc'
   const { page, pageSize } = parsePageParams(searchParams)
 
   if (!PAYMENT_SORT_FIELDS.includes(sortBy as (typeof PAYMENT_SORT_FIELDS)[number])) {
     throw new ApiError(`Invalid sortBy: ${sortBy}`, 400)
+  }
+  if ((from && !/^\d{4}-\d{2}-\d{2}$/.test(from)) || (to && !/^\d{4}-\d{2}-\d{2}$/.test(to)) || (from && to && from > to)) {
+    throw new ApiError('Invalid payment date range', 400)
   }
 
   const where: Prisma.PaymentWhereInput = {}
@@ -56,6 +61,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   }
   if (status && status !== 'all') where.status = status
   if (method && method !== 'all') where.method = method
+  if (from || to) where.date = { ...(from && { gte: from }), ...(to && { lte: to }) }
 
   const [docs, total] = await Promise.all([
     prisma.payment.findMany({

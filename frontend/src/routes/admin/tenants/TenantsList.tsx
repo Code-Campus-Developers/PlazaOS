@@ -35,8 +35,9 @@ const accountStatusVariant: Record<AccountStatus, 'warning' | 'success'> = {
   active: 'success',
 }
 
-const rentStatusOptions: { value: 'all' | RentStatus; label: string }[] = [
+const rentStatusOptions: { value: 'all' | RentStatus | 'outstanding'; label: string }[] = [
   { value: 'all', label: 'All rent statuses' },
+  { value: 'outstanding', label: 'Any outstanding rent' },
   { value: 'paid', label: 'Paid' },
   { value: 'due', label: 'Due' },
   { value: 'overdue', label: 'Overdue' },
@@ -77,7 +78,7 @@ export function TenantsList() {
   const [statusError, setStatusError] = useState(false)
 
   const search = searchParams.get('search') ?? ''
-  const rentStatus = (searchParams.get('rentStatus') as 'all' | RentStatus | null) ?? 'all'
+  const rentStatus = (searchParams.get('rentStatus') as 'all' | RentStatus | 'outstanding' | null) ?? 'all'
   const accountStatus = (searchParams.get('accountStatus') as 'all' | AccountStatus | null) ?? 'all'
   const tenantStatus = (searchParams.get('tenantStatus') as 'current' | 'active' | 'inactive' | 'archived' | 'all' | null) ?? 'current'
   const sortBy = (searchParams.get('sortBy') as TenantSortField | null) ?? 'name'

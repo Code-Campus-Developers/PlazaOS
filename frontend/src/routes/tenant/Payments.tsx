@@ -21,6 +21,8 @@ export function Payments() {
 
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('')
+  const [downloadingHistory, setDownloadingHistory] = useState(false)
+  const [downloadError, setDownloadError] = useState(false)
 
   // Paystack redirects back here with `?reference=...&trxref=...` — re-check the
   // real outcome rather than assuming success just because the browser returned.
@@ -80,14 +82,31 @@ export function Payments() {
   const total = data?.total ?? 0
   const hasMore = page * DEFAULT_PAGE_SIZE < total
 
+  async function downloadHistory() {
+    setDownloadingHistory(true)
+    setDownloadError(false)
+    try {
+      await paymentService.downloadHistory()
+    } catch {
+      setDownloadError(true)
+    } finally {
+      setDownloadingHistory(false)
+    }
+  }
+
   return (
     <div className="mx-auto w-full max-w-7xl">
       <div className="mb-6 flex flex-col gap-4 border-b-2 border-app-ink/15 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <Text variant="h1" className="border-l-4 border-app-gold pl-4">Payments</Text>
         <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" loading={downloadingHistory} disabled={downloadingHistory} onClick={() => void downloadHistory()}>
+            {downloadingHistory ? 'Preparing CSV…' : 'Download history'}
+          </Button>
           <Button onClick={() => navigate('/tenant/payments/new')}>Pay Rent</Button>
         </div>
       </div>
+
+      {downloadError ? <Text variant="bodySmall" className="mb-3 text-danger">Unable to download payment history. Please try again.</Text> : null}
 
       <Card>
         <div className="mb-4 grid gap-3 rounded-lg border-2 border-app-ink/15 bg-app-canvas p-4 sm:grid-cols-[1fr_auto]">

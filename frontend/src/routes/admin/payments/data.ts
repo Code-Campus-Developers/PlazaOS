@@ -8,6 +8,8 @@ export interface GetPaymentsParams {
   search?: string
   status?: 'all' | PaymentStatus
   method?: 'all' | PaymentMethod
+  from?: string
+  to?: string
   sortBy?: PaymentSortField
   sortDir?: SortDirection
   page?: number
@@ -27,11 +29,15 @@ export interface GetPaymentsResult {
  * `GET /payments?search=&status=&method=&sortBy=&sortDir=&page=&pageSize=`.
  */
 export async function getPayments(params: GetPaymentsParams = {}): Promise<GetPaymentsResult> {
-  const { search = '', status = 'all', method = 'all', sortBy = 'date', sortDir = 'asc', page = 1, pageSize = 20 } = params
+  const { search = '', status = 'all', method = 'all', from, to, sortBy = 'date', sortDir = 'asc', page = 1, pageSize = 20 } = params
   const query = new URLSearchParams()
   if (search) query.set('search', search)
   if (status !== 'all') query.set('status', status)
   if (method !== 'all') query.set('method', method)
+  if (from && to) {
+    query.set('from', from)
+    query.set('to', to)
+  }
   query.set('sortBy', sortBy)
   query.set('sortDir', sortDir)
   query.set('page', String(page))

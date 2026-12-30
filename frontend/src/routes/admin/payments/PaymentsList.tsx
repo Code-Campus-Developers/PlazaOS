@@ -89,13 +89,15 @@ export function PaymentsList() {
   const search = searchParams.get('search') ?? ''
   const status = (searchParams.get('status') as 'all' | PaymentStatus | null) ?? 'all'
   const method = (searchParams.get('method') as 'all' | PaymentMethod | null) ?? 'all'
+  const from = searchParams.get('from') ?? ''
+  const to = searchParams.get('to') ?? ''
   const sortBy = (searchParams.get('sortBy') as PaymentSortField | null) ?? 'date'
   const sortDir = (searchParams.get('sortDir') as SortDirection | null) ?? 'asc'
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
 
   const { data: result, error, loading, retry } = useAsyncData<GetPaymentsResult>(
-    () => getPayments({ search, status, method, sortBy, sortDir, page, pageSize: PAGE_SIZE }),
-    [search, status, method, sortBy, sortDir, page],
+    () => getPayments({ search, status, method, from: from || undefined, to: to || undefined, sortBy, sortDir, page, pageSize: PAGE_SIZE }),
+    [search, status, method, from, to, sortBy, sortDir, page],
     { data: [], total: 0, page, pageSize: PAGE_SIZE },
     'payments',
   )
@@ -160,6 +162,14 @@ export function PaymentsList() {
             options={statusOptions}
           />
         </div>
+        <label className="flex w-40 flex-col gap-1 text-sm font-medium text-slate-700">
+          From
+          <input type="date" value={from} max={to || undefined} onChange={(event) => updateParams({ from: event.target.value || null })} className="min-h-11 rounded-md border border-slate-300 bg-white px-3" />
+        </label>
+        <label className="flex w-40 flex-col gap-1 text-sm font-medium text-slate-700">
+          To
+          <input type="date" value={to} min={from || undefined} onChange={(event) => updateParams({ to: event.target.value || null })} className="min-h-11 rounded-md border border-slate-300 bg-white px-3" />
+        </label>
         <div className="w-44">
           <Select
             label="Method"

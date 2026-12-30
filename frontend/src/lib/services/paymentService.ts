@@ -42,4 +42,8 @@ export const paymentService = {
   async emailReceipt(id: string): Promise<{ success: boolean }> {
     return api.post(`/tenant/payments/${id}/receipt/email`)
   },
+
+  async downloadHistory(): Promise<void> {
+    await api.download('/tenant/payments/export', 'plazaos-payment-history.csv')
+  },
 }

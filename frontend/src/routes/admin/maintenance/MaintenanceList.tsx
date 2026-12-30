@@ -27,6 +27,7 @@ const priorityLabel: Record<MaintenancePriority, string> = {
   low: 'Low',
   medium: 'Medium',
   high: 'High',
+  urgent: 'Urgent',
 }
 
 const statusOptions: { value: 'all' | MaintenanceStatus; label: string }[] = [
@@ -41,6 +42,7 @@ const priorityOptions: { value: 'all' | MaintenancePriority; label: string }[] =
   { value: 'low', label: 'Low' },
   { value: 'medium', label: 'Medium' },
   { value: 'high', label: 'High' },
+  { value: 'urgent', label: 'Urgent' },
 ]
 
 const sortOptions: { value: MaintenanceSortField; label: string }[] = [
@@ -63,13 +65,15 @@ export function MaintenanceList() {
   const search = searchParams.get('search') ?? ''
   const status = (searchParams.get('status') as 'all' | MaintenanceStatus | null) ?? 'all'
   const priority = (searchParams.get('priority') as 'all' | MaintenancePriority | null) ?? 'all'
+  const from = searchParams.get('from') ?? ''
+  const to = searchParams.get('to') ?? ''
   const sortBy = (searchParams.get('sortBy') as MaintenanceSortField | null) ?? 'createdAt'
   const sortDir = (searchParams.get('sortDir') as SortDirection | null) ?? 'asc'
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
 
   const { data: result, error, loading, retry } = useAsyncData<GetMaintenanceRequestsResult>(
-    () => getMaintenanceRequests({ search, status, priority, sortBy, sortDir, page, pageSize: PAGE_SIZE }),
-    [search, status, priority, sortBy, sortDir, page],
+    () => getMaintenanceRequests({ search, status, priority, from: from || undefined, to: to || undefined, sortBy, sortDir, page, pageSize: PAGE_SIZE }),
+    [search, status, priority, from, to, sortBy, sortDir, page],
     { data: [], total: 0, page, pageSize: PAGE_SIZE },
     'maintenance',
   )
@@ -198,6 +202,14 @@ export function MaintenanceList() {
             options={priorityOptions}
           />
         </div>
+        <label className="flex w-40 flex-col gap-1 text-sm font-medium text-slate-700">
+          From
+          <input type="date" value={from} max={to || undefined} onChange={(event) => updateParams({ from: event.target.value || null })} className="min-h-11 rounded-md border border-slate-300 bg-white px-3" />
+        </label>
+        <label className="flex w-40 flex-col gap-1 text-sm font-medium text-slate-700">
+          To
+          <input type="date" value={to} min={from || undefined} onChange={(event) => updateParams({ to: event.target.value || null })} className="min-h-11 rounded-md border border-slate-300 bg-white px-3" />
+        </label>
         <div className="w-44">
           <Select
             label="Sort by"

@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom'
+import { useState } from 'react'
 import { Button, Card, StatusBadge, Table, Text } from '../../components'
 import type { TableColumn } from '../../components'
 import { useProfile } from '../../hooks/useProfile'
@@ -7,7 +8,7 @@ import { useMaintenance } from '../../hooks/useMaintenance'
 import { useAnnouncements } from '../../hooks/useAnnouncements'
 import { useNotifications } from '../../hooks/useNotifications'
 import { useRentCharges } from '../../hooks/useRentCharges'
-import type { Payment } from '../../lib/services/paymentService'
+import { paymentService, type Payment } from '../../lib/services/paymentService'
 import type { MaintenanceRequest } from '../../lib/services/maintenanceService'
 import { getRentChargeSummary } from '../../lib/services/rentChargeService'
 import { formatNaira } from '../../lib/formatNaira'
@@ -24,6 +25,8 @@ const maintenanceColumns: TableColumn<MaintenanceRequest>[] = [
 
 export function TenantHome() {
   const navigate = useNavigate()
+  const [downloadingHistory, setDownloadingHistory] = useState(false)
+  const [downloadError, setDownloadError] = useState(false)
   const { data: profile } = useProfile()
   const payments = usePayments()
   const maintenance = useMaintenance()
@@ -39,6 +42,18 @@ export function TenantHome() {
   // Next due date and balance are derived from pending/failed payments —
   // there's no dedicated "next due"/"balance" API field yet.
   const rentSummary = getRentChargeSummary(rentCharges.data?.data ?? [])
+
+  async function downloadPaymentHistory() {
+    setDownloadingHistory(true)
+    setDownloadError(false)
+    try {
+      await paymentService.downloadHistory()
+    } catch {
+      setDownloadError(true)
+    } finally {
+      setDownloadingHistory(false)
+    }
+  }
 
   return (
     <div className="page-container !pt-2 dashboard-font-plus-two">
@@ -109,7 +124,22 @@ export function TenantHome() {
         </Card>
 
         <Card className="h-full">
-          <Text variant="h3">Recent payments</Text>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Text variant="h3">Payment history</Text>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" onClick={() => navigate('/tenant/payments')}>View all</Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={downloadingHistory}
+                disabled={downloadingHistory}
+                onClick={() => void downloadPaymentHistory()}
+              >
+                {downloadingHistory ? 'Preparing…' : 'Download CSV'}
+              </Button>
+            </div>
+          </div>
+          {downloadError ? <Text variant="bodySmall" className="mt-2 text-danger">Unable to download history. Please try again.</Text> : null}
           <div className="mt-3">
             {payments.isError ? (
               <div className="flex items-center justify-between">

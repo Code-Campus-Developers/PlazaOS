@@ -32,6 +32,7 @@ const priorityLabel: Record<MaintenancePriority, string> = {
   low: 'Low',
   medium: 'Medium',
   high: 'High',
+  urgent: 'Urgent',
 }
 
 const priorityOptions: { value: MaintenancePriority; label: string }[] = [
