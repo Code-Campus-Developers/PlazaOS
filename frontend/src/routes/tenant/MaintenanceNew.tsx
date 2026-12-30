@@ -67,7 +67,7 @@ export function MaintenanceNew() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       <Text variant="h1" className="mb-6 border-b-2 border-app-ink/15 pb-5">New Maintenance Request</Text>
-      <Card className="mt-4 max-w-3xl">
+      <Card className="mt-4 max-w-xl">
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
           <Input
             label="Title"

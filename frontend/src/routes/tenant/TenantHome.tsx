@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card, StatusBadge, Table, Text } from '../../components'
 import type { TableColumn } from '../../components'
@@ -37,15 +36,6 @@ export function TenantHome() {
   const latestAnnouncements = announcements.data?.data.slice(0, 3) ?? []
   const notificationsList = notifications.data ?? []
 
-  const paymentSummary = useMemo(() => {
-    const rows = payments.data?.data ?? []
-    const summary = { paid: 0, pending: 0, failed: 0, refunded: 0 }
-    for (const p of rows) {
-      summary[p.status] += 1
-    }
-    return summary
-  }, [payments.data])
-
   // Next due date and balance are derived from pending/failed payments —
   // there's no dedicated "next due"/"balance" API field yet.
   const rentSummary = getRentChargeSummary(rentCharges.data?.data ?? [])
@@ -67,8 +57,8 @@ export function TenantHome() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 xl:items-start">
-        <Card padding={false} className="stat-card stat-primary">
+      <div className="grid grid-cols-1 gap-4 xl:auto-rows-fr xl:grid-cols-3">
+        <Card padding={false} className="stat-card stat-primary h-full">
           <Text variant="caption" className="text-slate-500">
             Rent Summary
           </Text>
@@ -100,25 +90,25 @@ export function TenantHome() {
             <div className="mt-2 grid grid-cols-4 gap-1 border-t border-slate-100 pt-3">
               <div className="min-w-0">
                 <Text variant="caption" className="block whitespace-nowrap text-[11px]">Paid</Text>
-                <Text variant="h3" className="text-success">{paymentSummary.paid}</Text>
+                <Text variant="h3" className="text-success">{payments.data?.statusCounts.paid ?? (payments.isLoading ? '…' : '—')}</Text>
               </div>
               <div className="min-w-0">
                 <Text variant="caption" className="block whitespace-nowrap text-[11px]">Pending</Text>
-                <Text variant="h3" className="text-warning">{paymentSummary.pending}</Text>
+                <Text variant="h3" className="text-warning">{payments.data?.statusCounts.pending ?? (payments.isLoading ? '…' : '—')}</Text>
               </div>
               <div className="min-w-0">
                 <Text variant="caption" className="block whitespace-nowrap text-[11px]">Failed</Text>
-                <Text variant="h3" className="text-danger">{paymentSummary.failed}</Text>
+                <Text variant="h3" className="text-danger">{payments.data?.statusCounts.failed ?? (payments.isLoading ? '…' : '—')}</Text>
               </div>
               <div className="min-w-0">
                 <Text variant="caption" className="block whitespace-nowrap text-[11px]">Refunded</Text>
-                <Text variant="h3" className="text-slate-600">{paymentSummary.refunded}</Text>
+                <Text variant="h3" className="text-slate-600">{payments.data?.statusCounts.refunded ?? (payments.isLoading ? '…' : '—')}</Text>
               </div>
             </div>
           </div>
         </Card>
 
-        <Card>
+        <Card className="h-full">
           <Text variant="h3">Recent payments</Text>
           <div className="mt-3">
             {payments.isError ? (
@@ -136,7 +126,7 @@ export function TenantHome() {
           </div>
         </Card>
 
-        <Card>
+        <Card className="h-full">
           <Text variant="h3">Recent maintenance</Text>
           <div className="mt-3">
             {maintenance.isError ? (

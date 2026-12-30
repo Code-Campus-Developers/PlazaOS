@@ -113,10 +113,13 @@ export function MaintenanceList() {
     try {
       await deleteMaintenanceRequest(request.id)
       if (data.length === 1 && page > 1) goToPage(page - 1)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'maintenance'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] }),
-      ])
+      queryClient.setQueriesData<GetMaintenanceRequestsResult>({ queryKey: ['admin-page', 'maintenance'] }, (current) =>
+        current && current.data.some((item) => item.id === request.id)
+          ? { ...current, data: current.data.filter((item) => item.id !== request.id), total: Math.max(0, current.total - 1) }
+          : current,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'maintenance'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] })
     } catch {
       setDeleteError(true)
     } finally {
@@ -151,6 +154,7 @@ export function MaintenanceList() {
           type="button"
           size="sm"
           variant="destructive"
+          loading={deletingId === request.id}
           disabled={request.status !== 'open' || deletingId !== null}
           title={request.status === 'open' ? 'Delete open request' : 'In-progress and resolved requests are kept as history'}
           onClick={() => handleDelete(request)}

@@ -7,7 +7,7 @@ import { PageHeader } from '../components/PageHeader'
 import { Select } from '../components/Select'
 import { useAsyncData } from '../components/useAsyncData'
 import type { AccountStatus, RentStatus, Tenant } from '../data/types'
-import { getTenants, type GetTenantsResult, type SortDirection, type TenantSortField, updateTenant } from './data'
+import { archiveTenant, getTenants, restoreTenant, type GetTenantsResult, type SortDirection, type TenantSortField, updateTenant } from './data'
 
 const PAGE_SIZE = 20
 
@@ -48,6 +48,14 @@ const accountStatusOptions: { value: 'all' | AccountStatus; label: string }[] = 
   { value: 'active', label: 'Active' },
 ]
 
+const tenantStatusOptions = [
+  { value: 'current', label: 'Current tenants' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+  { value: 'archived', label: 'Archived' },
+  { value: 'all', label: 'All tenants' },
+]
+
 const sortOptions: { value: TenantSortField; label: string }[] = [
   { value: 'name', label: 'Name' },
   { value: 'unitNumber', label: 'Unit' },
@@ -65,18 +73,20 @@ export function TenantsList() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const [updatingTenantId, setUpdatingTenantId] = useState<string | null>(null)
+  const [archiveError, setArchiveError] = useState(false)
   const [statusError, setStatusError] = useState(false)
 
   const search = searchParams.get('search') ?? ''
   const rentStatus = (searchParams.get('rentStatus') as 'all' | RentStatus | null) ?? 'all'
   const accountStatus = (searchParams.get('accountStatus') as 'all' | AccountStatus | null) ?? 'all'
+  const tenantStatus = (searchParams.get('tenantStatus') as 'current' | 'active' | 'inactive' | 'archived' | 'all' | null) ?? 'current'
   const sortBy = (searchParams.get('sortBy') as TenantSortField | null) ?? 'name'
   const sortDir = (searchParams.get('sortDir') as SortDirection | null) ?? 'asc'
   const page = Math.max(1, Number(searchParams.get('page') ?? '1') || 1)
 
   const { data: result, error, loading, retry } = useAsyncData<GetTenantsResult>(
-    () => getTenants({ search, rentStatus, accountStatus, sortBy, sortDir, page, pageSize: PAGE_SIZE }),
-    [search, rentStatus, accountStatus, sortBy, sortDir, page],
+    () => getTenants({ search, rentStatus, accountStatus, tenantStatus, sortBy, sortDir, page, pageSize: PAGE_SIZE }),
+    [search, rentStatus, accountStatus, tenantStatus, sortBy, sortDir, page],
     { data: [], total: 0, page, pageSize: PAGE_SIZE },
     'tenants',
   )
@@ -119,12 +129,61 @@ export function TenantsList() {
     setStatusError(false)
     try {
       await updateTenant(tenant.id, { status: nextStatus })
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'tenants'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] }),
-      ])
+      queryClient.setQueriesData<GetTenantsResult>({ queryKey: ['admin-page', 'tenants'] }, (current) =>
+        current ? { ...current, data: current.data.map((item) => item.id === tenant.id ? { ...item, status: nextStatus } : item) } : current,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'tenants'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] })
     } catch {
       setStatusError(true)
+    } finally {
+      setUpdatingTenantId(null)
+    }
+  }
+
+  async function handleArchive(tenant: Tenant) {
+    if (!window.confirm(`Archive ${tenant.name}? Sign-in will be disabled, any active lease will end, and the unit will be released. Payment and maintenance history will be kept.`)) return
+    setUpdatingTenantId(tenant.id)
+    setArchiveError(false)
+    try {
+      await archiveTenant(tenant.id)
+      queryClient.setQueryData<GetTenantsResult>(
+        ['admin-page', 'tenants', search, rentStatus, accountStatus, tenantStatus, sortBy, sortDir, page, PAGE_SIZE],
+        (current) => current ? {
+          ...current,
+          data: tenantStatus === 'all'
+            ? current.data.map((item) => item.id === tenant.id ? { ...item, status: 'inactive', archivedAt: new Date().toISOString() } : item)
+            : current.data.filter((item) => item.id !== tenant.id),
+          total: tenantStatus !== 'all' && current.data.some((item) => item.id === tenant.id) ? Math.max(0, current.total - 1) : current.total,
+        } : current,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'tenants'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] })
+    } catch {
+      setArchiveError(true)
+    } finally {
+      setUpdatingTenantId(null)
+    }
+  }
+
+  async function handleRestore(tenant: Tenant) {
+    setUpdatingTenantId(tenant.id)
+    setArchiveError(false)
+    try {
+      await restoreTenant(tenant.id)
+      queryClient.setQueryData<GetTenantsResult>(
+        ['admin-page', 'tenants', search, rentStatus, accountStatus, tenantStatus, sortBy, sortDir, page, PAGE_SIZE],
+        (current) => current ? {
+          ...current,
+          data: tenantStatus === 'archived'
+            ? current.data.filter((item) => item.id !== tenant.id)
+            : current.data.map((item) => item.id === tenant.id ? { ...item, archivedAt: null } : item),
+          total: tenantStatus === 'archived' && current.data.some((item) => item.id === tenant.id) ? Math.max(0, current.total - 1) : current.total,
+        } : current,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'tenants'] })
+    } catch {
+      setArchiveError(true)
     } finally {
       setUpdatingTenantId(null)
     }
@@ -159,22 +218,35 @@ export function TenantsList() {
       key: 'status',
       header: 'Tenant status',
       render: (tenant) => (
-        <StatusBadge variant={tenant.status === 'active' ? 'success' : 'neutral'} label={tenant.status === 'active' ? 'Active' : 'Inactive'} />
+        <StatusBadge
+          variant={tenant.archivedAt ? 'neutral' : tenant.status === 'active' ? 'success' : 'neutral'}
+          label={tenant.archivedAt ? 'Archived' : tenant.status === 'active' ? 'Active' : 'Inactive'}
+        />
       ),
     },
     {
       key: 'actions',
       header: 'Actions',
-      render: (tenant) => (
-        <Button
-          type="button"
-          size="sm"
-          variant={tenant.status === 'active' ? 'destructive' : 'secondary'}
-          onClick={() => handleToggleStatus(tenant)}
-          disabled={updatingTenantId !== null}
-        >
-          {updatingTenantId === tenant.id ? 'Updating…' : tenant.status === 'active' ? 'Deactivate' : 'Reactivate'}
+      render: (tenant) => tenant.archivedAt ? (
+        <Button type="button" size="sm" variant="secondary" loading={updatingTenantId === tenant.id} disabled={updatingTenantId !== null} onClick={() => handleRestore(tenant)}>
+          {updatingTenantId === tenant.id ? 'Restoring...' : 'Restore'}
         </Button>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={tenant.status === 'active' ? 'destructive' : 'secondary'}
+            loading={updatingTenantId === tenant.id}
+            onClick={() => handleToggleStatus(tenant)}
+            disabled={updatingTenantId !== null}
+          >
+            {updatingTenantId === tenant.id ? 'Updating...' : tenant.status === 'active' ? 'Deactivate' : 'Reactivate'}
+          </Button>
+          <Button type="button" size="sm" variant="destructive" loading={updatingTenantId === tenant.id} disabled={updatingTenantId !== null} onClick={() => handleArchive(tenant)}>
+            {updatingTenantId === tenant.id ? 'Archiving...' : 'Archive'}
+          </Button>
+        </div>
       ),
     },
   ]
@@ -216,6 +288,14 @@ export function TenantsList() {
             options={accountStatusOptions}
           />
         </div>
+        <div className="w-44">
+          <Select
+            label="Tenant status"
+            value={tenantStatus}
+            onChange={(event) => updateParams({ tenantStatus: event.target.value === 'current' ? null : event.target.value })}
+            options={tenantStatusOptions}
+          />
+        </div>
         <div className="w-40">
           <Select
             label="Sort by"
@@ -240,6 +320,7 @@ export function TenantsList() {
         <Table columns={columns} data={data} getRowKey={(tenant) => tenant.id} emptyMessage="No tenants match these filters" />
       )}
       {statusError ? <p role="alert" className="mt-3 text-[13px] text-danger">Unable to update tenant status. Please try again.</p> : null}
+      {archiveError ? <p role="alert" className="mt-3 text-[13px] text-danger">Unable to archive or restore this tenant. Please try again.</p> : null}
 
       <div className="mt-5 flex flex-col gap-3 border-t border-app-ink/15 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <Text variant="bodySmall" className="text-slate-500">

@@ -31,32 +31,22 @@ export const GET = withErrorHandling(async (request: NextRequest, { params }: { 
 export const DELETE = withErrorHandling(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   requireRole(request, 'admin')
   const { id } = await params
-  const unit = await prisma.unit.findUnique({ where: { id } })
-  if (!unit) throw new ApiError('Unit not found', 404)
-  if (unit.status !== 'vacant' || unit.tenantId) {
-    throw new ApiError('Only vacant, unassigned units can be deleted', 409)
-  }
-
-  const [tenantCount, leaseCount, rentChargeCount, paymentCount, maintenanceCount] = await Promise.all([
-    prisma.user.count({ where: { role: 'tenant', unitId: unit.id } }),
-    prisma.lease.count({ where: { unitId: unit.id } }),
-    prisma.rentCharge.count({ where: { unitId: unit.id } }),
-    prisma.payment.count({ where: { unitId: unit.id } }),
-    prisma.maintenanceRequest.count({ where: { unitId: unit.id } }),
-  ])
-  if (tenantCount + leaseCount + rentChargeCount + paymentCount + maintenanceCount > 0) {
-    throw new ApiError('This unit has tenant or financial history and cannot be deleted', 409)
-  }
-
   const deletion = await prisma.unit.deleteMany({
     where: {
-      id: unit.id,
+      id,
       status: 'vacant',
       tenantId: null,
+      assignedUsers: { none: { role: 'tenant' } },
+      leases: { none: {} },
+      rentCharges: { none: {} },
+      payments: { none: {} },
+      maintenance: { none: {} },
     },
   })
   if (deletion.count !== 1) {
-    throw new ApiError('This unit is no longer vacant and cannot be deleted', 409)
+    const exists = await prisma.unit.findUnique({ where: { id }, select: { id: true } })
+    if (!exists) throw new ApiError('Unit not found', 404)
+    throw new ApiError('Only vacant, unassigned units without history can be deleted', 409)
   }
   return NextResponse.json({ success: true })
 })

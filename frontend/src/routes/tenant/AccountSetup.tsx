@@ -203,7 +203,7 @@ export function AccountSetup() {
             Use at least {MIN_PASSWORD_LENGTH} characters with uppercase, lowercase, a number, and a symbol.
           </Text>
           {submitError ? <Text variant="bodySmall" className="text-danger">{getErrorMessage(submitError)}</Text> : null}
-          <Button type="submit" disabled={isSubmitting} className="w-full">
+          <Button type="submit" loading={isSubmitting} className="w-full">
             {isSubmitting ? 'Securing account…' : 'Secure my account'}
           </Button>
         </form>

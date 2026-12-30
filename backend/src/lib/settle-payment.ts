@@ -2,6 +2,7 @@ import type { Payment } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { notifyPaymentOutcome } from './notify-payment'
 import { toMinorUnits } from './currency'
+import { lockRentCharge } from './lock-rent-charge'
 
 export type SettlementOutcome = 'paid' | 'failed'
 
@@ -45,11 +46,22 @@ export interface GatewayVerification {
  * The write is conditional and idempotent, so it is safe to run on every
  * settle attempt, including a replayed webhook.
  */
-async function ensureChargeIsPaid(payment: Pick<Payment, 'rentChargeId'>): Promise<void> {
+async function refreshRentChargeStatus(payment: Pick<Payment, 'rentChargeId'>): Promise<void> {
   if (!payment?.rentChargeId) return
-  await prisma.rentCharge.updateMany({
-    where: { id: payment.rentChargeId, status: { not: 'paid' } },
-    data: { status: 'paid' },
+  await prisma.$transaction(async (tx) => {
+    await lockRentCharge(tx, payment.rentChargeId!)
+    const charge = await tx.rentCharge.findUnique({ where: { id: payment.rentChargeId! } })
+    if (!charge) return
+    const paid = await tx.payment.aggregate({
+      where: { rentChargeId: charge.id, status: 'paid' },
+      _sum: { amount: true },
+    })
+    const paidAmount = paid._sum.amount ?? 0
+    const today = new Date().toISOString().slice(0, 10)
+    await tx.rentCharge.update({
+      where: { id: charge.id },
+      data: { status: paidAmount >= charge.amount - 0.001 ? 'paid' : charge.dueDate < today ? 'overdue' : 'due' },
+    })
   })
 }
 
@@ -81,7 +93,7 @@ export async function settlePaymentByReference(
     // pre-transaction crash), so repair that here — the idempotent write
     // makes the "paid implies paid charge" invariant converge.
     if (payment.status === 'paid') {
-      await ensureChargeIsPaid(payment)
+      await refreshRentChargeStatus(payment)
     }
     return { settled: false, reason: 'already-settled' }
   }
@@ -115,6 +127,7 @@ export async function settlePaymentByReference(
   // rent charge is moved in the same transaction, so a payment is never
   // recorded as paid against a charge that is still outstanding.
   const settled = await prisma.$transaction(async (tx) => {
+    if (payment.rentChargeId) await lockRentCharge(tx, payment.rentChargeId)
     const claim = await tx.payment.updateMany({
       where: { id: payment.id, status: 'pending' },
       data: { status: outcome },
@@ -122,11 +135,20 @@ export async function settlePaymentByReference(
     if (claim.count !== 1) return null
     const updated = await tx.payment.findUniqueOrThrow({ where: { id: payment.id } })
 
-    if (outcome === 'paid' && updated.rentChargeId) {
-      await tx.rentCharge.updateMany({
-        where: { id: updated.rentChargeId, status: { not: 'paid' } },
-        data: { status: 'paid' },
-      })
+    if (updated.rentChargeId) {
+      const charge = await tx.rentCharge.findUnique({ where: { id: updated.rentChargeId } })
+      if (charge) {
+        const paid = await tx.payment.aggregate({
+          where: { rentChargeId: charge.id, status: 'paid' },
+          _sum: { amount: true },
+        })
+        const paidAmount = paid._sum.amount ?? 0
+        const today = new Date().toISOString().slice(0, 10)
+        await tx.rentCharge.update({
+          where: { id: charge.id },
+          data: { status: paidAmount >= charge.amount - 0.001 ? 'paid' : charge.dueDate < today ? 'overdue' : 'due' },
+        })
+      }
     }
     return updated
   })

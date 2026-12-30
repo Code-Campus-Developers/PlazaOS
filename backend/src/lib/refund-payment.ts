@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { notifyPaymentOutcome } from './notify-payment'
+import { lockRentCharge } from './lock-rent-charge'
 import { fromMinorUnits, toMinorUnits } from './currency'
 
 export type RefundResult =
@@ -68,6 +69,7 @@ export async function refundPaymentByReference(
   }
 
   const refundedPayment = await prisma.$transaction(async (tx) => {
+    if (payment.rentChargeId) await lockRentCharge(tx, payment.rentChargeId)
     const claim = await tx.payment.updateMany({
       where: { id: payment.id, status: 'paid' },
       data: { status: 'refunded', note: 'Refunded by the payment gateway.' },
@@ -78,10 +80,19 @@ export async function refundPaymentByReference(
     if (!updated.rentChargeId) return updated
 
     const charge = await tx.rentCharge.findUnique({ where: { id: updated.rentChargeId } })
-    if (charge?.status === 'paid') {
+    if (charge) {
+      const paid = await tx.payment.aggregate({
+        where: { rentChargeId: charge.id, status: 'paid' },
+        _sum: { amount: true },
+      })
+      const paidAmount = paid._sum.amount ?? 0
       await tx.rentCharge.update({
         where: { id: charge.id },
-        data: { status: charge.dueDate < todayIsoDate() ? 'overdue' : 'due' },
+        data: {
+          status: paidAmount >= charge.amount - 0.001
+            ? 'paid'
+            : charge.dueDate < todayIsoDate() ? 'overdue' : 'due',
+        },
       })
     }
     return updated

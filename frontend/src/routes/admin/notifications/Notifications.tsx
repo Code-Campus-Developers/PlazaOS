@@ -28,7 +28,6 @@ function groupByDate(items: AdminNotificationItem[]): Record<string, AdminNotifi
   return groups
 }
 
-// TODO: fetch from GET /admin/notifications once the backend is reachable — see adminNotificationService.ts.
 export function Notifications() {
   const { data, isLoading, isError, markRead, markAll, refetch } = useAdminNotifications()
   const grouped = useMemo(() => groupByDate(data ?? []), [data])
@@ -39,8 +38,8 @@ export function Notifications() {
         title="Notifications"
         description="In-app notifications for admin-relevant events."
         action={
-          <Button variant="secondary" onClick={() => markAll.mutate()}>
-            Mark all read
+          <Button variant="secondary" onClick={() => markAll.mutate()} loading={markAll.isPending}>
+            {markAll.isPending ? 'Marking…' : 'Mark all read'}
           </Button>
         }
       />
@@ -85,8 +84,8 @@ export function Notifications() {
                         ) : null}
                       </div>
                       {!item.read ? (
-                        <Button variant="secondary" onClick={() => markRead.mutate(item.id)}>
-                          Mark read
+                        <Button variant="secondary" onClick={() => markRead.mutate(item.id)} loading={markRead.isPending}>
+                          {markRead.isPending ? 'Marking…' : 'Mark read'}
                         </Button>
                       ) : null}
                     </div>

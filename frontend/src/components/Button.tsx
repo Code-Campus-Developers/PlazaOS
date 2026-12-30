@@ -35,13 +35,14 @@ export function Button({
   loading = false,
   className = '',
   children,
+  disabled,
   ...props
 }: ButtonProps) {
   return (
     <button
       className={`${baseClasses} ${sizeClasses[size]} ${variantClasses[variant]} ${className}`}
-      disabled={loading || props.disabled}
       {...props}
+      disabled={loading || disabled}
     >
       {loading ? (
         <Loader2 className="h-4 w-4 animate-spin" />

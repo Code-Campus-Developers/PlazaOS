@@ -55,7 +55,7 @@ export function CalendarNew() {
             value={relatedLabel}
             onChange={(event) => setRelatedLabel(event.target.value)}
           />
-          <Button type="submit" disabled={isSubmitting} className="w-full">
+          <Button type="submit" loading={isSubmitting} className="w-full">
             {isSubmitting ? 'Saving…' : 'Add event'}
           </Button>
         </form>

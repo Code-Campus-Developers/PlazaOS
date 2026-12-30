@@ -61,6 +61,7 @@ export interface RentCharge {
   period?: string
   tenantId?: string
   amount: number
+  balance: number
   dueDate: string
   status: 'due' | 'overdue'
 }
@@ -98,7 +99,7 @@ export interface AddPaymentInput {
  */
 export async function addPayment(input: AddPaymentInput): Promise<Payment> {
   const { tenantId, tenantName, unitNumber, amount, ...body } = input
-  const result = await api.post<{ success: boolean; id: string }>('/payments', body)
+  const result = await api.post<{ success: boolean; id: string }>('/payments', { ...body, amount })
   return {
     id: result.id,
     tenantId,

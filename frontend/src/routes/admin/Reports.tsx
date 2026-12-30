@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Text } from '../../components'
 import { api } from '../../lib/api'
@@ -12,8 +12,10 @@ interface AdminReport {
   units: { total: number; occupied: number; vacant: number }
   tenants: { total: number; active: number }
   payments: Record<PaymentStatus, { count: number; amount: number }>
+  paymentMethods: Record<'gateway' | 'cash' | 'bank_transfer' | 'check', { count: number; amount: number }>
+  rent: { billedInPeriod: number; chargesDueInPeriod: number; outstandingRent: number; outstandingChargeCount: number }
   maintenance: { open: number; inProgress: number; resolved: number }
-  outstandingRent: number
+  maintenanceByPriority: Record<'low' | 'medium' | 'high' | 'urgent', number>
 }
 
 function dateInputValue(date: Date): string {
@@ -29,15 +31,20 @@ function downloadCsv(report: AdminReport) {
     ['Vacant units', String(report.units.vacant)],
     ['Total tenants', String(report.tenants.total)],
     ['Active tenants', String(report.tenants.active)],
+    ['Rent billed in selected period', String(report.rent.billedInPeriod)],
+    ['Charges due in selected period', String(report.rent.chargesDueInPeriod)],
+    ['Current outstanding rent', String(report.rent.outstandingRent)],
+    ['Charges with an outstanding balance', String(report.rent.outstandingChargeCount)],
     ['Payments collected', String(report.payments.paid.amount)],
     ['Paid transactions', String(report.payments.paid.count)],
     ['Pending payments', String(report.payments.pending.amount)],
     ['Failed payments', String(report.payments.failed.amount)],
     ['Refunded payments', String(report.payments.refunded.amount)],
-    ['Outstanding rent', String(report.outstandingRent)],
+    ...Object.entries(report.paymentMethods).map(([method, summary]) => [`Paid via ${method.replace('_', ' ')}`, `${summary.count} payments, ${summary.amount}`]),
     ['Open maintenance', String(report.maintenance.open)],
     ['In-progress maintenance', String(report.maintenance.inProgress)],
     ['Resolved maintenance', String(report.maintenance.resolved)],
+    ...Object.entries(report.maintenanceByPriority).map(([priority, count]) => [`Maintenance priority: ${priority}`, String(count)]),
   ]
   const csv = rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\r\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
@@ -73,11 +80,6 @@ export function Reports() {
     queryFn: () => api.get<AdminReport>(`/admin/reports?from=${encodeURIComponent(from)}&to=${encodeURIComponent(endDate)}`),
     enabled: isValidRange,
   })
-  const occupancyRate = useMemo(() => {
-    const total = report.data?.units.total ?? 0
-    return total ? `${Math.round(((report.data?.units.occupied ?? 0) / total) * 100)}%` : '0%'
-  }, [report.data?.units])
-
   return (
     <div>
       <PageHeader title="Reports & Analytics" />
@@ -132,9 +134,17 @@ export function Reports() {
               <Metric label="Total units" value={report.data.units.total} />
               <Metric label="Occupied units" value={report.data.units.occupied} />
               <Metric label="Vacant units" value={report.data.units.vacant} />
-              <Metric label="Occupancy rate" value={occupancyRate} />
+              <Metric label="Total tenants" value={report.data.tenants.total} />
               <Metric label="Active tenants" value={report.data.tenants.active} />
-              <Metric label="Outstanding rent" value={formatNaira(report.data.outstandingRent)} />
+              <Metric label={`Outstanding rent (${report.data.rent.outstandingChargeCount} charges)`} value={formatNaira(report.data.rent.outstandingRent)} />
+            </div>
+          </section>
+
+          <section aria-label="Rent for selected period">
+            <Text variant="h3" className="mb-3">Rent billed Â· {from} to {endDate}</Text>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Metric label={`${report.data.rent.chargesDueInPeriod} charges due in period`} value={formatNaira(report.data.rent.billedInPeriod)} />
+              <Metric label="Current outstanding balance" value={formatNaira(report.data.rent.outstandingRent)} />
             </div>
           </section>
 
@@ -151,12 +161,31 @@ export function Reports() {
             </div>
           </section>
 
+          <section aria-label="Successful payments by method">
+            <Text variant="h3" className="mb-3">Paid by method Â· {from} to {endDate}</Text>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {(['gateway', 'cash', 'bank_transfer', 'check'] as const).map((method) => (
+                <Metric
+                  key={method}
+                  label={`${method.replace('_', ' ')} (${report.data.paymentMethods[method].count})`}
+                  value={formatNaira(report.data.paymentMethods[method].amount)}
+                />
+              ))}
+            </div>
+          </section>
+
           <section aria-label="Maintenance for selected period">
             <Text variant="h3" className="mb-3">Maintenance · {from} to {endDate}</Text>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Metric label="Open" value={report.data.maintenance.open} />
               <Metric label="In progress" value={report.data.maintenance.inProgress} />
               <Metric label="Resolved" value={report.data.maintenance.resolved} />
+            </div>
+            <Text variant="bodySmall" className="mb-2 mt-4 text-slate-500">Requests by priority in the selected period</Text>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {(['low', 'medium', 'high', 'urgent'] as const).map((priority) => (
+                <Metric key={priority} label={priority} value={report.data.maintenanceByPriority[priority]} />
+              ))}
             </div>
           </section>
         </div>

@@ -105,7 +105,7 @@ export function Announcements() {
           {audience === 'selected' ? (
             <TenantMultiSelect tenants={tenants} selectedTenantIds={selectedTenantIds} onChange={setSelectedTenantIds} />
           ) : null}
-          <Button type="submit" disabled={isSubmitting || (audience === 'selected' && selectedTenantIds.length === 0)}>
+          <Button type="submit" loading={isSubmitting} disabled={audience === 'selected' && selectedTenantIds.length === 0}>
             {isSubmitting ? 'Posting…' : 'Post announcement'}
           </Button>
           {submitError ? <p role="alert" className="text-[13px] text-danger">Unable to post the announcement. Please try again.</p> : null}
@@ -135,6 +135,7 @@ export function Announcements() {
                   type="button"
                   size="sm"
                   variant="destructive"
+                  loading={deletingId === announcement.id}
                   onClick={() => handleDelete(announcement)}
                   disabled={deletingId !== null}
                 >

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import { AuthShell } from './AuthShell'
@@ -20,7 +20,7 @@ interface LoginFormProps {
   onComplete: (user: SignedInUser) => void
 }
 
-const WELCOME_MS = 2200
+const WELCOME_MS = 250
 
 function LoginForm({ onSignIn, onComplete }: LoginFormProps) {
   const [email, setEmail] = useState('')
@@ -111,31 +111,33 @@ function LoginForm({ onSignIn, onComplete }: LoginFormProps) {
             </div>
 
             <div>
-              <div className="mb-2 flex items-baseline justify-between">
-                <label htmlFor="password" className="block font-mono text-[11px] uppercase tracking-[0.14em] text-slate-500">
+              <label htmlFor="password" className="mb-2 block font-mono text-[11px] uppercase tracking-[0.14em] text-slate-500">
                   Password
-                </label>
+              </label>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={submitting}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? 'signin-error' : undefined}
+                  className="w-full rounded-md border-2 border-app-ink/25 bg-app-paper px-4 py-3 pr-12 text-[15px] text-app-ink outline-none transition-colors focus:border-app-blue focus:ring-2 focus:ring-app-blue/20"
+                />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
                   disabled={submitting}
-                  className="font-mono text-[11px] uppercase tracking-[0.14em] text-app-blue hover:underline"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-slate-500 hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-app-blue disabled:opacity-50"
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  {showPassword ? <EyeOff aria-hidden="true" size={18} /> : <Eye aria-hidden="true" size={18} />}
                 </button>
               </div>
-              <input
-                id="password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={submitting}
-                aria-invalid={!!error}
-                aria-describedby={error ? 'signin-error' : undefined}
-                className="w-full rounded-md border-2 border-app-ink/25 bg-app-paper px-4 py-3 text-[15px] text-app-ink outline-none transition-colors focus:border-app-blue focus:ring-2 focus:ring-app-blue/20"
-              />
             </div>
 
             {error && (

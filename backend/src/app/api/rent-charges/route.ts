@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { ANNUAL_RENT_PERIOD_REGEX, ensureAnnualRentChargeForLease } from '@/lib/annual-rent-charge'
+import { ANNUAL_RENT_PERIOD_REGEX, ensureRentChargesForLease } from '@/lib/annual-rent-charge'
 import { ApiError } from '@/lib/api-error'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
@@ -22,17 +22,28 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
     where: { tenantId, status: 'active' },
     orderBy: { startDate: 'desc' },
   })
-  if (lease) await ensureAnnualRentChargeForLease(lease)
+  if (lease) await ensureRentChargesForLease(lease)
   const docs = (await prisma.rentCharge.findMany({
     where: { tenantId, status: { not: 'paid' }, period: { contains: ' to ' } },
     orderBy: { dueDate: 'asc' },
   })).filter((charge) => ANNUAL_RENT_PERIOD_REGEX.test(charge.period))
+
+  const paidByCharge = docs.length
+    ? await prisma.payment.groupBy({
+        by: ['rentChargeId'],
+        where: { rentChargeId: { in: docs.map((doc) => doc.id) }, status: 'paid' },
+        _sum: { amount: true },
+      })
+    : []
+  const paidAmounts = new Map(paidByCharge.map((row) => [row.rentChargeId, row._sum.amount ?? 0]))
 
   return NextResponse.json({
     data: docs.map((doc) => ({
       id: doc.id,
       period: doc.period,
       amount: doc.amount,
+      amountPaid: paidAmounts.get(doc.id) ?? 0,
+      balance: Math.max(0, doc.amount - (paidAmounts.get(doc.id) ?? 0)),
       dueDate: doc.dueDate,
       status: doc.status,
     })),

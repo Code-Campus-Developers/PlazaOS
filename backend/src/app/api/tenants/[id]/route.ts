@@ -11,20 +11,30 @@ export { corsOptions as OPTIONS }
 export const DELETE = withErrorHandling(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   requireRole(request, 'admin')
   const { id } = await params
-  const user = await prisma.user.findFirst({ where: { id, role: 'tenant' } })
+  const user = await prisma.user.findFirst({ where: { id, role: 'tenant' }, select: { id: true, archivedAt: true } })
   if (!user) throw new ApiError('Tenant not found', 404)
+  if (user.archivedAt) throw new ApiError('Tenant is already archived', 409)
 
-  const [leases, charges, payments, maintenance] = await Promise.all([
-    prisma.lease.count({ where: { tenantId: user.id } }),
-    prisma.rentCharge.count({ where: { tenantId: user.id } }),
-    prisma.payment.count({ where: { tenantId: user.id } }),
-    prisma.maintenanceRequest.count({ where: { tenantId: user.id } }),
-  ])
-  if (leases || charges || payments || maintenance) {
-    throw new ApiError('Cannot delete tenant with linked leases, payments, rent charges, or maintenance requests', 409)
-  }
-  await prisma.user.delete({ where: { id: user.id } })
-  return NextResponse.json({ success: true })
+  const archivedAt = new Date()
+  await prisma.$transaction(async (tx) => {
+    await tx.accountInvitation.updateMany({ where: { userId: user.id, used: false }, data: { used: true } })
+    await tx.passwordResetToken.updateMany({ where: { userId: user.id, used: false }, data: { used: true } })
+    await tx.lease.updateMany({ where: { tenantId: user.id, status: 'active' }, data: { status: 'ended' } })
+    await tx.unit.updateMany({
+      where: { tenantId: user.id, status: 'occupied' },
+      data: { tenantId: null, tenantName: null, status: 'vacant' },
+    })
+    await tx.unit.updateMany({
+      where: { tenantId: user.id, status: { not: 'occupied' } },
+      data: { tenantId: null, tenantName: null },
+    })
+    await tx.user.update({
+      where: { id: user.id },
+      data: { status: 'inactive', unitId: null, archivedAt },
+    })
+  })
+
+  return NextResponse.json({ success: true, archivedAt: archivedAt.toISOString() })
 })
 
 function deriveRentStatus(charges: { status: string }[]): 'paid' | 'due' | 'overdue' {
@@ -44,10 +54,12 @@ function toPublicTenant(user: UserRecord, lease: LeaseRecord | null, rentStatus:
     leaseStart: lease?.startDate,
     leaseEnd: lease?.endDate,
     monthlyRent: lease?.rentAmount,
+    billingFrequency: lease?.billingFrequency ?? 'annual',
     rentStatus,
     status: user.status,
     accountStatus: user.accountStatus,
     mustChangePassword: user.mustChangePassword,
+    archivedAt: user.archivedAt?.toISOString() ?? null,
   }
 }
 
@@ -55,7 +67,10 @@ async function loadTenant(id: string) {
   const user = await prisma.user.findFirst({ where: { id, role: 'tenant' } })
   if (!user) return null
   const [lease, charges] = await Promise.all([
-    prisma.lease.findFirst({ where: { tenantId: user.id, status: 'active' }, orderBy: { startDate: 'desc' } }),
+    prisma.lease.findFirst({
+      where: user.archivedAt ? { tenantId: user.id } : { tenantId: user.id, status: 'active' },
+      orderBy: { startDate: 'desc' },
+    }),
     prisma.rentCharge.findMany({
       where: {
         tenantId: user.id,
@@ -108,8 +123,25 @@ export const PATCH = withErrorHandling(async (request: NextRequest, { params }: 
   const parsed = updateTenantSchema.safeParse(body)
   if (!parsed.success) throw new ApiError('Invalid tenant update', 400)
 
+  // Deactivate/reactivate is a frequent, single-field action. Keep it to one
+  // conditional database write instead of loading the lease and rent ledger
+  // just to return fields the caller already has.
+  if (Object.keys(parsed.data).length === 1 && parsed.data.status !== undefined) {
+    const changed = await prisma.user.updateMany({
+      where: { id, role: 'tenant', archivedAt: null },
+      data: { status: parsed.data.status },
+    })
+    if (changed.count !== 1) {
+      const existing = await prisma.user.findFirst({ where: { id, role: 'tenant' }, select: { archivedAt: true } })
+      if (!existing) throw new ApiError('Tenant not found', 404)
+      throw new ApiError('Restore this archived tenant before changing account status', 409)
+    }
+    return NextResponse.json({ id, status: parsed.data.status })
+  }
+
   const found = await loadTenant(id)
   if (!found) throw new ApiError('Tenant not found', 404)
+  if (found.user.archivedAt) throw new ApiError('Restore this archived tenant before editing it', 409)
 
   if (parsed.data.accountStatus !== undefined) {
     // An account with no password can only ever be waiting for setup: the

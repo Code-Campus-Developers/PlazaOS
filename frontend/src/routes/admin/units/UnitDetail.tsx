@@ -142,7 +142,8 @@ export function UnitDetail() {
               type="button"
               variant="destructive"
               onClick={handleDelete}
-              disabled={!canDelete || isDeleting || isSaving}
+              loading={isDeleting}
+              disabled={!canDelete || isSaving}
             >
               {isDeleting ? 'Deleting…' : 'Delete unit'}
             </Button>
@@ -171,7 +172,7 @@ export function UnitDetail() {
           )}
         </DetailField>
         <div className="flex items-end">
-          <Button onClick={handleSave} disabled={isSaving || !hasChanges}>
+          <Button onClick={handleSave} loading={isSaving} disabled={!hasChanges}>
             {isSaving ? 'Saving…' : 'Save changes'}
           </Button>
         </div>

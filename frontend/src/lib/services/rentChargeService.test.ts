@@ -5,12 +5,14 @@ const charge = (id: string, dueDate: string, status: RentCharge['status'], amoun
   id,
   period: '2026-01-01 to 2026-12-31',
   amount,
+  amountPaid: 0,
+  balance: amount,
   dueDate,
   status,
 })
 
 describe('getRentChargeSummary', () => {
-  it('uses the earliest unpaid charge and sums all unpaid charges', () => {
+  it('uses the earliest unpaid charge and sums due balances without future charges', () => {
     const summary = getRentChargeSummary([
       charge('upcoming', '2027-01-01', 'upcoming', 1200),
       charge('overdue', '2026-01-01', 'overdue', 800),
@@ -18,7 +20,7 @@ describe('getRentChargeSummary', () => {
     ])
 
     expect(summary.nextDue?.id).toBe('overdue')
-    expect(summary.balance).toBe(2000)
+    expect(summary.balance).toBe(800)
   })
 
   it('returns no next due date and zero balance when everything is paid', () => {

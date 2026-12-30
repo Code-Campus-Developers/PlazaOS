@@ -23,6 +23,12 @@ export async function createAutomaticRentReminders(now: Date = new Date()): Prom
 
   let created = 0
   for (const charge of charges.filter((item) => ANNUAL_RENT_PERIOD_REGEX.test(item.period))) {
+    const paid = await prisma.payment.aggregate({
+      where: { rentChargeId: charge.id, status: 'paid' },
+      _sum: { amount: true },
+    })
+    const balance = Math.max(0, Math.round((charge.amount - (paid._sum.amount ?? 0)) * 100) / 100)
+    if (balance === 0) continue
     const tenant = await prisma.user.findUnique({ where: { id: charge.tenantId }, select: { name: true } })
     if (!tenant) continue
 
@@ -30,7 +36,7 @@ export async function createAutomaticRentReminders(now: Date = new Date()): Prom
       await prisma.reminder.create({
         data: {
           title: charge.status === 'overdue' ? 'Rent overdue' : 'Rent due',
-          message: `Your rent of ${formatAmount(charge.amount)} for period ${charge.period} is ${charge.status} (due ${charge.dueDate}).`,
+          message: `Your remaining rent balance of ${formatAmount(balance)} for period ${charge.period} is ${charge.status} (due ${charge.dueDate}).`,
           type: 'automatic',
           target: 'tenant',
           targetLabel: tenant.name,

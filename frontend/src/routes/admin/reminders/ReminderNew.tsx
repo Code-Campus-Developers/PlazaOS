@@ -110,7 +110,7 @@ export function ReminderNew() {
             onChange={(event) => setScheduledFor(event.target.value)}
             required
           />
-          <Button type="submit" disabled={isSubmitting || !canSubmit} className="w-full">
+          <Button type="submit" loading={isSubmitting} disabled={!canSubmit} className="w-full">
             {isSubmitting ? 'Sending…' : 'Send reminder'}
           </Button>
         </form>

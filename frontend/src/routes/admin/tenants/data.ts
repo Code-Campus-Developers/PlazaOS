@@ -8,6 +8,7 @@ export interface GetTenantsParams {
   search?: string
   rentStatus?: 'all' | RentStatus
   accountStatus?: 'all' | AccountStatus
+  tenantStatus?: 'current' | 'active' | 'inactive' | 'archived' | 'all'
   sortBy?: TenantSortField
   sortDir?: SortDirection
   page?: number
@@ -31,6 +32,7 @@ export async function getTenants(params: GetTenantsParams = {}): Promise<GetTena
     search = '',
     rentStatus = 'all',
     accountStatus = 'all',
+    tenantStatus = 'current',
     sortBy = 'name',
     sortDir = 'asc',
     page = 1,
@@ -40,6 +42,7 @@ export async function getTenants(params: GetTenantsParams = {}): Promise<GetTena
   if (search) query.set('search', search)
   if (rentStatus !== 'all') query.set('rentStatus', rentStatus)
   if (accountStatus !== 'all') query.set('accountStatus', accountStatus)
+  if (tenantStatus !== 'current') query.set('tenantStatus', tenantStatus)
   query.set('sortBy', sortBy)
   query.set('sortDir', sortDir)
   query.set('page', String(page))
@@ -62,6 +65,7 @@ export interface AddTenantInput {
   leaseStart: string
   leaseEnd: string
   monthlyRent: number
+  billingFrequency?: 'annual' | 'quarterly'
 }
 
 /** The delivery outcome of the setup invitation the backend emailed. */
@@ -105,6 +109,7 @@ export async function addTenant(input: AddTenantInput): Promise<AddTenantResult>
       leaseStart: input.leaseStart,
       leaseEnd: input.leaseEnd,
       monthlyRent: input.monthlyRent,
+      billingFrequency: input.billingFrequency,
       rentStatus: 'due',
       status: 'active',
       accountStatus: 'pending',
@@ -127,8 +132,18 @@ export interface UpdateTenantInput {
 }
 
 /** `PATCH /tenants/:tenantId`. */
-export async function updateTenant(tenantId: string, updates: UpdateTenantInput): Promise<Tenant | undefined> {
-  return api.patch<Tenant>(`/tenants/${tenantId}`, updates)
+export async function updateTenant(tenantId: string, updates: UpdateTenantInput): Promise<Partial<Tenant>> {
+  return api.patch<Partial<Tenant>>(`/tenants/${tenantId}`, updates)
+}
+
+/** `DELETE /tenants/:tenantId` archives a former tenant and preserves history. */
+export async function archiveTenant(tenantId: string): Promise<void> {
+  await api.delete<{ success: boolean; archivedAt: string }>(`/tenants/${tenantId}`)
+}
+
+/** Restores an archived tenant to the current list; their account stays inactive. */
+export async function restoreTenant(tenantId: string): Promise<void> {
+  await api.post<{ success: boolean }>(`/tenants/${tenantId}/restore`, {})
 }
 
 export interface ResetPasswordResult {

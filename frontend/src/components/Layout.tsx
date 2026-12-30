@@ -16,8 +16,10 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useProfile } from '../hooks/useProfile'
+import { useNotifications } from '../hooks/useNotifications'
+import { useAdminNotifications } from '../hooks/useAdminNotifications'
 import { useAuth } from '../context/useAuth'
 import type { Role } from '../context/AuthContext'
 
@@ -33,7 +35,6 @@ interface NavItem {
 const NAV_ITEMS: Record<Role, NavItem[]> = {
   admin: [
     { label: 'Dashboard', to: '/admin/dashboard', icon: LayoutDashboard },
-    { label: 'Profile', to: '/admin/profile', icon: User },
     { label: 'Units', to: '/admin/units', icon: Building2 },
     { label: 'Tenants', to: '/admin/tenants', icon: Users },
     { label: 'Payments', to: '/admin/payments', icon: CreditCard },
@@ -42,14 +43,15 @@ const NAV_ITEMS: Record<Role, NavItem[]> = {
     { label: 'Announcements', to: '/admin/announcements', icon: Megaphone },
     { label: 'Reminders', to: '/admin/reminders', icon: Bell },
     { label: 'Calendar', to: '/admin/calendar', icon: CalendarDays },
+    { label: 'Profile', to: '/admin/profile', icon: User },
   ],
   tenant: [
     { label: 'Home', to: '/tenant', icon: Home, end: true },
-    { label: 'Profile', to: '/tenant/profile', icon: User },
     { label: 'Payments', to: '/tenant/payments', icon: CreditCard },
     { label: 'Maintenance', to: '/tenant/maintenance', icon: Wrench },
     { label: 'Announcements', to: '/tenant/announcements', icon: Megaphone },
     { label: 'Calendar', to: '/tenant/calendar', icon: CalendarDays },
+    { label: 'Profile', to: '/tenant/profile', icon: User },
   ],
 }
 
@@ -137,12 +139,21 @@ function initialsFor(name: string | undefined): string {
 
 /** One shell for both roles — sidebar links and identity swap based on AuthContext's role. */
 export function Layout() {
+  const { pathname } = useLocation()
+  const keepFullPageWidth = pathname === '/admin/dashboard' || pathname === '/tenant/dashboard'
   const { role, user, logout } = useAuth()
   const { data: profile } = useProfile()
+  const tenantNotifications = useNotifications(role === 'tenant')
+  const adminNotifications = useAdminNotifications(role === 'admin')
   const navItems = role ? NAV_ITEMS[role] : []
   const notificationsPath = role === 'admin' ? '/admin/notifications' : '/tenant/notifications'
   const profilePath = role === 'admin' ? '/admin/profile' : '/tenant/profile'
   const displayName = profile?.name ?? user?.name
+  const unreadNotifications = role === 'tenant'
+    ? tenantNotifications.data?.filter((notification) => !notification.read).length ?? 0
+    : role === 'admin'
+      ? adminNotifications.data?.filter((notification) => !notification.read).length ?? 0
+      : 0
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false)
 
   useEffect(() => {
@@ -199,12 +210,20 @@ export function Layout() {
                 aria-label="Notifications"
                 title="Notifications"
                 className={({ isActive }) =>
-                  `flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  `relative flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                     isActive ? 'bg-primary/10 text-primary' : 'text-slate-600 hover:bg-slate-100 hover:text-app-ink'
                   }`
                 }
               >
                 <Bell aria-hidden="true" size={20} />
+                {unreadNotifications > 0 ? (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full border border-app-canvas bg-danger px-1 text-[10px] font-bold leading-none text-white">
+                    {unreadNotifications > 99 ? '99+' : unreadNotifications}
+                  </span>
+                ) : null}
+                <span className="sr-only">
+                  {unreadNotifications > 0 ? `${unreadNotifications} unread notifications` : 'No unread notifications'}
+                </span>
               </NavLink>
             ) : null}
 
@@ -233,7 +252,9 @@ export function Layout() {
         </header>
 
         <main className="min-w-0 flex-1 bg-app-canvas px-4 pb-4 pt-3 sm:px-6 sm:pb-6 sm:pt-4 lg:px-8 lg:pb-8 lg:pt-4">
-          <Outlet />
+          <div className={keepFullPageWidth ? 'w-full' : 'w-full max-w-3xl'}>
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

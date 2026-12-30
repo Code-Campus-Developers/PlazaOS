@@ -20,6 +20,7 @@ model User {
   status              String                 @default("active")
   evictionReason      String?
   evictedAt           DateTime?
+  archivedAt          DateTime?
   accountStatus       String                 @default("active")
   mustChangePassword  Boolean                @default(false)
   createdAt           DateTime               @default(now())
@@ -41,6 +42,7 @@ model User {
 
   @@index([role])
   @@index([unitId])
+  @@index([archivedAt])
 }
 
 model Unit {
@@ -66,19 +68,20 @@ model Unit {
 }
 
 model Lease {
-  id          String       @id @default(cuid())
-  tenantId    String
-  unitId      String
-  startDate   String
-  endDate     String
-  rentAmount  Float
-  rentDueDay  Int
-  status      String       @default("active")
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  tenant      User         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  unit        Unit         @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  rentCharges RentCharge[]
+  id               String       @id @default(cuid())
+  tenantId         String
+  unitId           String
+  startDate        String
+  endDate          String
+  rentAmount       Float
+  billingFrequency String       @default("annual")
+  rentDueDay       Int
+  status           String       @default("active")
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  tenant           User         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  unit             Unit         @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  rentCharges      RentCharge[]
 
   @@index([tenantId])
   @@index([unitId])
@@ -86,19 +89,19 @@ model Lease {
 }
 
 model RentCharge {
-  id        String     @id @default(cuid())
+  id        String    @id @default(cuid())
   tenantId  String
   unitId    String
   leaseId   String
   period    String
   amount    Float
   dueDate   String
-  status    String     @default("upcoming")
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  tenant    User       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  unit      Unit       @relation(fields: [unitId], references: [id], onDelete: Restrict)
-  lease     Lease      @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  status    String    @default("upcoming")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  tenant    User      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  unit      Unit      @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  lease     Lease     @relation(fields: [leaseId], references: [id], onDelete: Restrict)
   payments  Payment[]
   reminder  Reminder?
 
@@ -130,12 +133,12 @@ model Payment {
   unit                 Unit?       @relation(fields: [unitId], references: [id], onDelete: SetNull)
   rentCharge           RentCharge? @relation(fields: [rentChargeId], references: [id], onDelete: SetNull)
   recorder             User?       @relation("PaymentRecorder", fields: [recordedBy], references: [id], onDelete: SetNull)
+  // Enforced by a partial unique SQL index in the initial migration.
 
   @@index([tenantId])
   @@index([status])
   @@index([date])
   @@index([gatewayTransactionId])
-  // Enforced by a partial unique SQL index in the initial migration.
 }
 
 model MaintenanceRequest {

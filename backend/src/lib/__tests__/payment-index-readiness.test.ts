@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 const migration = readFileSync(
-  new URL('../../../prisma/migrations/20261216150000_init/migration.sql', import.meta.url),
+  new URL('../../../prisma/migrations/20261228170000_partial_quarterly_payments/migration.sql', import.meta.url),
   'utf8',
 )
 const activePaymentIndex = migration.match(
-  /CREATE UNIQUE INDEX "Payment_one_live_per_rent_charge_key"[\s\S]*?;/,
+  /CREATE UNIQUE INDEX "Payment_one_pending_per_rent_charge_key"[\s\S]*?;/,
 )?.[0]
 
 describe('active payment uniqueness migration', () => {
@@ -19,8 +19,8 @@ describe('active payment uniqueness migration', () => {
     expect(activePaymentIndex).toMatch(/WHERE "rentChargeId" IS NOT NULL/)
   })
 
-  it('applies the uniqueness constraint to pending and paid payments', () => {
-    expect(activePaymentIndex).toMatch(/"status" IN \('pending', 'paid'\)/)
+  it('allows completed partial payments but only one pending gateway payment', () => {
+    expect(activePaymentIndex).toMatch(/"status" = 'pending'/)
   })
 
   it('allows failed and refunded payments to be retried', () => {

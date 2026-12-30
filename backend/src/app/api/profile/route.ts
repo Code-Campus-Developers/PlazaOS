@@ -16,7 +16,7 @@ function toProfile(
     unitNumber: string | null
     profileImageUrl: string | null
   },
-  lease: { startDate: string; endDate: string; rentAmount: number } | null,
+  lease: { startDate: string; endDate: string; rentAmount: number; billingFrequency?: string } | null,
 ) {
   return {
     id: user.id,
@@ -29,6 +29,7 @@ function toProfile(
     leaseStart: lease?.startDate,
     leaseEnd: lease?.endDate,
     monthlyRent: lease?.rentAmount,
+    billingFrequency: lease?.billingFrequency ?? 'annual',
   }
 }
 

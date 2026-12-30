@@ -29,6 +29,7 @@ export const POST = withErrorHandling(async (request: NextRequest, { params }: {
 
   const user = await prisma.user.findFirst({ where: { id, role: 'tenant' } })
   if (!user) throw new ApiError('Tenant not found', 404)
+  if (user.archivedAt) throw new ApiError('Restore this tenant before sending an account invitation', 409)
 
   // Resetting means the old password must stop working: the account goes back
   // to "awaiting setup" and any existing password hash is discarded.

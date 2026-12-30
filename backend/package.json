@@ -14,6 +14,7 @@
     "db:studio": "prisma studio",
     "test:email": "tsx scripts/test-email.ts",
     "test:cloudinary": "tsx scripts/test-cloudinary.ts",
+    "test:paystack": "tsx scripts/test-paystack.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run"

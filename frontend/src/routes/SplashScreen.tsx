@@ -5,7 +5,8 @@ import { markIntroSeen } from './introSession'
 
 const ANIMATION_PATH = '/animations/intro.json'
 const ANIMATION_SPEED = 0.8
-const LEAVE_TRANSITION_MS = 300
+const MAX_SPLASH_MS = 700
+const LEAVE_TRANSITION_MS = 150
 
 interface SplashScreenProps {
   onFinish: () => void
@@ -37,6 +38,13 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       finish()
     }
+  }, [finish])
+
+  // Keep the brand intro from delaying the first usable screen on slower
+  // devices or connections. The animation can finish earlier; this is a cap.
+  useEffect(() => {
+    const timeout = window.setTimeout(finish, MAX_SPLASH_MS)
+    return () => window.clearTimeout(timeout)
   }, [finish])
 
   // Fetched and parsed here, rather than handed to <Lottie src="..."> as a

@@ -118,7 +118,7 @@ export function ReminderDetail() {
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge variant={statusVariant[currentReminder.status]} label={statusLabel[currentReminder.status]} />
             {currentReminder.status === 'scheduled' ? (
-              <Button type="button" variant="destructive" onClick={handleCancel} disabled={isCancelling}>
+              <Button type="button" variant="destructive" onClick={handleCancel} loading={isCancelling}>
                 {isCancelling ? 'Cancelling…' : 'Cancel reminder'}
               </Button>
             ) : null}

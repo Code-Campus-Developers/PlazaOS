@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import type { Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { ANNUAL_RENT_PERIOD_REGEX, createAnnualRentChargeForLease } from '@/lib/annual-rent-charge'
+import { ANNUAL_RENT_PERIOD_REGEX, createRentChargesForLease } from '@/lib/annual-rent-charge'
 import { ApiError } from '@/lib/api-error'
 import { parsePageParams } from '@/lib/list-query'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
@@ -26,8 +26,8 @@ function deriveRentStatus(charges: { status: string }[]): 'paid' | 'due' | 'over
 }
 
 function toPublicTenant(
-  user: { id: string; name: string; email: string; phone: string | null; unitId: string | null; unitNumber: string | null; status: string; accountStatus: string; mustChangePassword: boolean },
-  lease: { startDate: string; endDate: string; rentAmount: number } | null,
+  user: { id: string; name: string; email: string; phone: string | null; unitId: string | null; unitNumber: string | null; status: string; accountStatus: string; mustChangePassword: boolean; archivedAt: Date | null },
+  lease: { startDate: string; endDate: string; rentAmount: number; billingFrequency?: string } | null,
   rentStatus: 'paid' | 'due' | 'overdue',
 ) {
   return {
@@ -40,14 +40,17 @@ function toPublicTenant(
     leaseStart: lease?.startDate,
     leaseEnd: lease?.endDate,
     monthlyRent: lease?.rentAmount,
+    billingFrequency: lease?.billingFrequency ?? 'annual',
     rentStatus,
     status: user.status,
     accountStatus: user.accountStatus,
     mustChangePassword: user.mustChangePassword,
+    archivedAt: user.archivedAt?.toISOString() ?? null,
   }
 }
 
 const TENANT_SORT_FIELDS = ['name', 'unitNumber', 'leaseEnd', 'rentStatus'] as const
+const TENANT_STATUS_FILTERS = ['current', 'active', 'inactive', 'archived', 'all'] as const
 
 // §4's list-endpoint contract. Lease/RentCharge data lives in separate
 // tables from `User`, so this fetches the (small, per-plaza) matching
@@ -60,6 +63,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const search = searchParams.get('search')?.trim() ?? ''
   const rentStatus = searchParams.get('rentStatus')
   const accountStatus = searchParams.get('accountStatus')
+  const tenantStatus = searchParams.get('tenantStatus') ?? 'current'
   const sortBy = searchParams.get('sortBy') ?? 'name'
   const sortDir = searchParams.get('sortDir') === 'desc' ? -1 : 1
   const { page, pageSize } = parsePageParams(searchParams)
@@ -67,8 +71,17 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   if (!TENANT_SORT_FIELDS.includes(sortBy as (typeof TENANT_SORT_FIELDS)[number])) {
     throw new ApiError(`Invalid sortBy: ${sortBy}`, 400)
   }
+  if (!TENANT_STATUS_FILTERS.includes(tenantStatus as (typeof TENANT_STATUS_FILTERS)[number])) {
+    throw new ApiError('Invalid tenantStatus filter', 400)
+  }
 
   const userFilter: Prisma.UserWhereInput = { role: 'tenant' }
+  if (tenantStatus === 'current') userFilter.archivedAt = null
+  if (tenantStatus === 'active' || tenantStatus === 'inactive') {
+    userFilter.archivedAt = null
+    userFilter.status = tenantStatus
+  }
+  if (tenantStatus === 'archived') userFilter.archivedAt = { not: null }
   if (search) {
     userFilter.OR = [
       { name: { contains: search, mode: 'insensitive' } },
@@ -81,7 +94,10 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   const userIds = users.map((user) => user.id)
 
   const [leases, charges] = await Promise.all([
-    prisma.lease.findMany({ where: { tenantId: { in: userIds }, status: 'active' }, orderBy: { startDate: 'desc' } }),
+    prisma.lease.findMany({
+      where: { tenantId: { in: userIds }, status: { in: ['active', 'ended'] } },
+      orderBy: [{ status: 'asc' }, { startDate: 'desc' }],
+    }),
     prisma.rentCharge.findMany({
       where: {
         tenantId: { in: userIds },
@@ -146,6 +162,7 @@ const createTenantSchema = z
     leaseStart: z.string().min(1),
     leaseEnd: z.string().min(1),
     monthlyRent: z.number().positive(),
+    billingFrequency: z.enum(['annual', 'quarterly']).default('annual'),
   })
   .strict()
 
@@ -220,11 +237,12 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
             startDate: parsed.data.leaseStart,
             endDate: parsed.data.leaseEnd,
             rentAmount: parsed.data.monthlyRent,
+            billingFrequency: parsed.data.billingFrequency,
             rentDueDay: rentDueDayFrom(parsed.data.leaseStart),
             status: 'active',
         },
       })
-      await createAnnualRentChargeForLease(lease, new Date(), tx)
+      await createRentChargesForLease(lease, new Date(), tx)
 
       const invitation = await issueAccountInvitation(tenant.id, auth.sub, tx)
 

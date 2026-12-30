@@ -73,6 +73,20 @@ export const PATCH = withErrorHandling(async (request: NextRequest, { params }: 
 
   if (nextStatus !== doc.status) {
     try {
+      await prisma.notification.create({
+        data: {
+          audience: 'tenant',
+          recipientId: doc.tenantId,
+          type: 'maintenance',
+          title: 'Maintenance request updated',
+          body: `Your request “${doc.title}” is now ${nextStatus.replace('_', ' ')}.`,
+          date: new Date().toISOString().slice(0, 10),
+        },
+      })
+    } catch (error) {
+      console.error('Failed to create maintenance status notification', error)
+    }
+    try {
       const tenant = await prisma.user.findUnique({
         where: { id: doc.tenantId },
         select: { email: true },
@@ -95,14 +109,10 @@ export const PATCH = withErrorHandling(async (request: NextRequest, { params }: 
 export const DELETE = withErrorHandling(async (request: NextRequest, { params }: { params: Promise<{ id: string }> }) => {
   requireRole(request, 'admin')
   const { id } = await params
-  const doc = await prisma.maintenanceRequest.findUnique({ where: { id } })
-  if (!doc) throw new ApiError('Maintenance request not found', 404)
-  if (doc.status !== 'open') {
-    throw new ApiError('Only open maintenance requests can be deleted; keep in-progress and resolved requests as history', 409)
-  }
-
   const deletion = await prisma.maintenanceRequest.deleteMany({ where: { id, status: 'open' } })
   if (deletion.count === 0) {
+    const exists = await prisma.maintenanceRequest.findUnique({ where: { id }, select: { id: true } })
+    if (!exists) throw new ApiError('Maintenance request not found', 404)
     throw new ApiError('Only open maintenance requests can be deleted; keep in-progress and resolved requests as history', 409)
   }
   return NextResponse.json({ success: true })

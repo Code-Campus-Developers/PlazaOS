@@ -216,13 +216,12 @@ export function TenantDetail() {
         leaseEnd,
         monthlyRent: Number(monthlyRent),
       })
-      if (updated) {
-        setTenant(updated)
-        queryClient.setQueryData(['admin-tenant', currentTenant.id], updated)
-        void queryClient.invalidateQueries({ queryKey: ['admin-page', 'tenants'] })
-        void queryClient.invalidateQueries({ queryKey: ['admin-page', 'calendar'] })
-        void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] })
-      }
+      const nextTenant = { ...currentTenant, ...updated }
+      setTenant(nextTenant)
+      queryClient.setQueryData(['admin-tenant', currentTenant.id], nextTenant)
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'tenants'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] })
     } catch {
       setSaveError(true)
     } finally {
@@ -256,14 +255,11 @@ export function TenantDetail() {
     setStatusError(false)
     try {
       const updated = await updateTenant(currentTenant.id, { status: nextStatus })
-      if (updated) {
-        setTenant(updated)
-        queryClient.setQueryData(['admin-tenant', currentTenant.id], updated)
-      }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'tenants'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] }),
-      ])
+      const nextTenant = { ...currentTenant, ...updated, status: updated.status ?? nextStatus }
+      setTenant(nextTenant)
+      queryClient.setQueryData(['admin-tenant', currentTenant.id], nextTenant)
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'tenants'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] })
     } catch {
       setStatusError(true)
     } finally {
@@ -287,7 +283,8 @@ export function TenantDetail() {
               type="button"
               variant={currentTenant.status === 'active' ? 'destructive' : 'secondary'}
               onClick={handleToggleStatus}
-              disabled={isUpdatingStatus || isSaving}
+              loading={isUpdatingStatus}
+              disabled={isSaving}
             >
               {isUpdatingStatus ? 'Updating…' : currentTenant.status === 'active' ? 'Deactivate tenant' : 'Reactivate tenant'}
             </Button>
@@ -305,6 +302,7 @@ export function TenantDetail() {
         <DetailField label="Email">{currentTenant.email}</DetailField>
         <DetailField label="Phone">{currentTenant.phone}</DetailField>
         <DetailField label="Lease start">{currentTenant.leaseStart}</DetailField>
+        <DetailField label="Billing frequency">{currentTenant.billingFrequency === 'quarterly' ? 'Quarterly' : 'Annual'}</DetailField>
         <Input label="Lease end" type="date" value={leaseEnd} onChange={(event) => setLeaseEnd(event.target.value)} />
         <Input
           label="Yearly rent"
@@ -318,7 +316,7 @@ export function TenantDetail() {
           <StatusBadge variant={rentStatusVariant[currentTenant.rentStatus]} label={rentStatusLabel[currentTenant.rentStatus]} />
         </DetailField>
         <div className="flex items-end">
-          <Button onClick={handleSave} disabled={isSaving || !hasChanges}>
+          <Button onClick={handleSave} loading={isSaving} disabled={!hasChanges}>
             {isSaving ? 'Saving…' : 'Save changes'}
           </Button>
         </div>
@@ -336,7 +334,7 @@ export function TenantDetail() {
               label={accountStatusLabel[currentTenant.accountStatus]}
             />
           </DetailField>
-          <Button variant="secondary" onClick={handleSendInvitation} disabled={isSendingInvitation}>
+          <Button variant="secondary" onClick={handleSendInvitation} loading={isSendingInvitation}>
             {isSendingInvitation ? 'Sending…' : 'Send setup invitation'}
           </Button>
         </div>

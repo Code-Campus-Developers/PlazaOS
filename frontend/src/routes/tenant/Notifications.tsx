@@ -22,7 +22,7 @@ export function Notifications() {
       <div className="mb-6 flex flex-col gap-4 border-b-2 border-app-ink/15 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <Text variant="h1" className="border-l-4 border-app-gold pl-4">Notifications</Text>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" onClick={() => markAll.mutate()} disabled={markAll.isPending || (data?.every((notification) => notification.read) ?? true)}>
+          <Button variant="secondary" onClick={() => markAll.mutate()} loading={markAll.isPending} disabled={data?.every((notification) => notification.read) ?? true}>
             {markAll.isPending ? 'Marking…' : 'Mark all read'}
           </Button>
         </div>
@@ -53,7 +53,7 @@ export function Notifications() {
                           <Text variant="bodySmall" className="text-slate-500">{n.type}</Text>
                         </div>
                         {!n.read ? (
-                          <Button variant="secondary" onClick={() => markRead.mutate(n.id)} disabled={markRead.isPending}>Mark read</Button>
+                          <Button variant="secondary" onClick={() => markRead.mutate(n.id)} loading={markRead.isPending}>Mark read</Button>
                         ) : null}
                       </div>
                     ))}

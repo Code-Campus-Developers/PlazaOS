@@ -104,10 +104,8 @@ export function AdminCalendar() {
     try {
       await deleteCalendarEvent(event.id)
       if (data.length === 1 && page > 1) goToPage(page - 1)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'calendar'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-dashboard-calendar'] }),
-      ])
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-calendar'] })
     } catch {
       setActionError(true)
     } finally {
@@ -121,11 +119,9 @@ export function AdminCalendar() {
     setActionError(false)
     try {
       await cancelReminder(event.id.slice('reminder:'.length))
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'calendar'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'reminders'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-dashboard-calendar'] }),
-      ])
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'reminders'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-calendar'] })
     } catch {
       setActionError(true)
     } finally {
@@ -152,6 +148,7 @@ export function AdminCalendar() {
               type="button"
               size="sm"
               variant="destructive"
+              loading={actingId === event.id}
               onClick={() => handleCancelReminder(event)}
               disabled={actingId !== null}
             >
@@ -174,6 +171,7 @@ export function AdminCalendar() {
             type="button"
             size="sm"
             variant="destructive"
+            loading={actingId === event.id}
             onClick={() => handleDelete(event)}
             disabled={actingId !== null}
           >

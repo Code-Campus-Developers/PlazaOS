@@ -57,7 +57,7 @@ describe('POST /tenant/payments', () => {
     vi.mocked(prisma.rentCharge.findUnique).mockResolvedValue(rentCharge as never)
     vi.mocked(prisma.payment.create).mockResolvedValue({ id: 'payment-1' } as never)
     vi.mocked(prisma.payment.update).mockResolvedValue({ id: 'payment-1' } as never)
-    vi.mocked(initializeTransaction).mockResolvedValue({ reference: 'plazaos_payment-1', authorization_url: 'https://paystack.test/pay' } as never)
+    vi.mocked(initializeTransaction).mockResolvedValue({ reference: 'plazaos-payment-1', authorization_url: 'https://paystack.test/pay', access_code: 'access-1' } as never)
 
     const response = await POST(tenantRequest({ rentChargeId: 'rc-1' }), undefined as never)
 
@@ -90,7 +90,7 @@ describe('POST /tenant/payments', () => {
     vi.mocked(prisma.rentCharge.findUnique).mockResolvedValue({ id: 'rc-1', period: '2026-08-01 to 2027-07-31', tenantId: TENANT_ID, amount: 1200, status: 'due' } as never)
     vi.mocked(prisma.payment.create).mockResolvedValue({ id: 'payment-1' } as never)
     vi.mocked(prisma.payment.update).mockResolvedValue({ id: 'payment-1' } as never)
-    vi.mocked(initializeTransaction).mockResolvedValue({ reference: 'plazaos_payment-1', authorization_url: 'https://paystack.test/pay' } as never)
+    vi.mocked(initializeTransaction).mockResolvedValue({ reference: 'plazaos-payment-1', authorization_url: 'https://paystack.test/pay', access_code: 'access-1' } as never)
 
     await POST(tenantRequest({ rentChargeId: 'rc-1' }), undefined as never)
 

@@ -11,6 +11,7 @@ export interface Profile {
   leaseStart?: string
   leaseEnd?: string
   monthlyRent?: number
+  billingFrequency?: 'annual' | 'quarterly'
 }
 
 export interface UpdateProfileInput {

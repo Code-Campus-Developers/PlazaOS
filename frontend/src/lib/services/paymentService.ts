@@ -14,8 +14,14 @@ export interface Payment {
   receiptUrl?: string
 }
 
+export interface TenantPaymentList {
+  data: Payment[]
+  total: number
+  statusCounts: Record<PaymentStatus, number>
+}
+
 export const paymentService = {
-  async list(page = 1, pageSize = DEFAULT_PAGE_SIZE): Promise<{ data: Payment[]; total: number }>
+  async list(page = 1, pageSize = DEFAULT_PAGE_SIZE): Promise<TenantPaymentList>
   {
     return api.get(`/tenant/payments?page=${page}&pageSize=${pageSize}`)
   },
@@ -24,9 +30,9 @@ export const paymentService = {
     return api.get(`/tenant/payments/${id}`)
   },
 
-  async pay(rentChargeId: string): Promise<{ success: boolean; id?: string; checkoutUrl?: string }>
+  async pay(rentChargeId: string, amount: number): Promise<{ success: boolean; id: string; reference: string; accessCode: string }>
   {
-    return api.post('/tenant/payments', { rentChargeId })
+    return api.post('/tenant/payments', { rentChargeId, amount })
   },
 
   async verify(reference: string): Promise<{ id: string; status: PaymentStatus }> {

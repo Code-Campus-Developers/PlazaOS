@@ -78,7 +78,7 @@ export function UnitNew() {
           />
           <Select label="Status" value={status} onChange={(event) => setStatus(event.target.value as UnitStatus)} options={statusOptions} />
           {submitError ? <p role="alert" className="text-[13px] text-danger">{submitError}</p> : null}
-          <Button type="submit" disabled={isSubmitting} className="w-full">
+          <Button type="submit" loading={isSubmitting} className="w-full">
             {isSubmitting ? 'Saving…' : 'Add unit'}
           </Button>
         </form>

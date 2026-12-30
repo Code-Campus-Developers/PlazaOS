@@ -37,7 +37,7 @@ export async function reconcileStalePendingPayment(payment: any): Promise<Reconc
   const age = Date.now() - createdAt
   if (age < STALE_PENDING_TIMEOUT_MS) return 'blocked'
 
-  const reference = payment?.gatewayReference || `plazaos_${String(payment?.id)}`
+  const reference = payment?.gatewayReference || `plazaos-${String(payment?.id)}`
 
   let result: { status: string; amount: number; currency: string } | null = null
   try {

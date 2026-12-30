@@ -34,10 +34,12 @@ export interface Tenant {
   leaseStart: string
   leaseEnd: string
   monthlyRent: number
+  billingFrequency?: 'annual' | 'quarterly'
   rentStatus: RentStatus
   status: TenantStatus
   accountStatus: AccountStatus
   mustChangePassword: boolean
+  archivedAt?: string | null
 }
 
 export type PaymentMethod = 'cash' | 'bank_transfer' | 'check' | 'gateway'

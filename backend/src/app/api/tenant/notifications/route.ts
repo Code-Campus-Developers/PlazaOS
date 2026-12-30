@@ -9,7 +9,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
 
   const docs = await prisma.notification.findMany({
     where: { audience: 'tenant', recipientId: auth.sub },
-    orderBy: { date: 'desc' },
+    orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
   })
 
   return NextResponse.json(

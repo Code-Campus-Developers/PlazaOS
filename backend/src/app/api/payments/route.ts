@@ -8,7 +8,8 @@ import { parsePageParams } from '@/lib/list-query'
 import { CURRENCY } from '@/lib/currency'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 import { reconcileStalePendingPayment } from '@/lib/reconcile-pending-payment'
-import { isAnnualRentChargePeriod } from '@/lib/annual-rent-charge'
+import { lockRentCharge } from '@/lib/lock-rent-charge'
+import { ANNUAL_RENT_PERIOD_REGEX } from '@/lib/annual-rent-charge'
 
 export { corsOptions as OPTIONS }
 
@@ -83,6 +84,7 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
 const createOfflinePaymentSchema = z
   .object({
     rentChargeId: z.string().min(1),
+    amount: z.number().positive().refine((amount) => Math.abs(amount * 100 - Math.round(amount * 100)) < 0.001),
     method: z.enum(['cash', 'bank_transfer', 'check']),
     date: z.string().min(1),
     note: z.string().optional(),
@@ -97,13 +99,11 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const auth = requireRole(request, 'admin')
   const body = await request.json().catch(() => null)
   const parsed = createOfflinePaymentSchema.safeParse(body)
-  if (!parsed.success) throw new ApiError('rentChargeId, method, and date are required', 400)
+  if (!parsed.success) throw new ApiError('rentChargeId, amount, method, and date are required', 400)
 
   const rentCharge = await prisma.rentCharge.findUnique({ where: { id: parsed.data.rentChargeId } })
   if (!rentCharge) throw new ApiError('Rent charge not found', 404)
-  if (!isAnnualRentChargePeriod(rentCharge.period)) {
-    throw new ApiError('Only annual rent charges can be paid. Monthly rent charges are no longer accepted.', 400)
-  }
+  if (!ANNUAL_RENT_PERIOD_REGEX.test(rentCharge.period)) throw new ApiError('This rent charge cannot be recorded', 400)
   if (rentCharge.status === 'paid') throw new ApiError('This rent charge has already been paid', 409)
 
   const tenant = await prisma.user.findFirst({ where: { id: rentCharge.tenantId, role: 'tenant' } })
@@ -113,11 +113,8 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   // would double-count the amount against the tenant's balance. A refunded
   // or failed payment does not count: the money came back (or never
   // arrived), so the period can legitimately be paid again.
-  const existing = await prisma.payment.findFirst({
-    where: { rentChargeId: rentCharge.id, status: { in: ['pending', 'paid'] } },
-  })
+  const existing = await prisma.payment.findFirst({ where: { rentChargeId: rentCharge.id, status: 'pending' } })
   if (existing) {
-    if (existing.status === 'paid') throw new ApiError('This rent charge has already been paid', 409)
     const outcome = await reconcileStalePendingPayment(existing)
     if (outcome !== 'released') throw new ApiError('A payment for this rent charge already exists', 409)
   }
@@ -129,6 +126,16 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   let payment: PaymentRecord
   try {
     payment = await prisma.$transaction(async (tx) => {
+      await lockRentCharge(tx, rentCharge.id)
+      const pending = await tx.payment.findFirst({ where: { rentChargeId: rentCharge.id, status: 'pending' } })
+      if (pending) throw new ApiError('A payment for this rent charge is already in progress', 409)
+      const paid = await tx.payment.aggregate({
+        where: { rentChargeId: rentCharge.id, status: 'paid' },
+        _sum: { amount: true },
+      })
+      const amountPaid = paid._sum.amount ?? 0
+      const balance = Math.max(0, rentCharge.amount - amountPaid)
+      if (parsed.data.amount > balance + 0.001) throw new ApiError(`Amount exceeds remaining balance of ${balance}`, 400)
       const created = await tx.payment.create({
         data: {
           tenantId: tenant.id,
@@ -136,7 +143,7 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
           unitId: rentCharge.unitId,
           unitNumber: tenant.unitNumber ?? 'unassigned',
           rentChargeId: rentCharge.id,
-          amount: rentCharge.amount,
+          amount: parsed.data.amount,
           currency: CURRENCY,
           method: parsed.data.method,
           status: 'paid',
@@ -145,7 +152,12 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
           recordedBy: auth.sub,
         },
       })
-      await tx.rentCharge.update({ where: { id: rentCharge.id }, data: { status: 'paid' } })
+      const paidAfter = amountPaid + parsed.data.amount
+      const today = new Date().toISOString().slice(0, 10)
+      await tx.rentCharge.update({
+        where: { id: rentCharge.id },
+        data: { status: paidAfter >= rentCharge.amount - 0.001 ? 'paid' : rentCharge.dueDate < today ? 'overdue' : 'due' },
+      })
       return created
     })
   } catch (err) {

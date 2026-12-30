@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { ApiError } from '@/lib/api-error'
+import { escapeHtml, sendEmail } from '@/lib/email'
 import { saveMaintenanceImages } from '@/lib/uploads'
 import { withErrorHandling, requireRole, OPTIONS as corsOptions } from '@/lib/route-handler'
 
@@ -86,6 +87,43 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     category: parsed.data.category,
     images: images.map(({ url, publicId }) => ({ url, publicId })),
   } })
+
+  try {
+    const date = new Date().toISOString().slice(0, 10)
+    await prisma.notification.createMany({
+      data: [
+        {
+          audience: 'tenant',
+          recipientId: user.id,
+          type: 'maintenance',
+          title: 'Maintenance request submitted',
+          body: `Your request “${doc.title}” was sent to the management team.`,
+          date,
+        },
+        {
+          audience: 'admin',
+          type: 'maintenance',
+          title: 'New maintenance request',
+          body: `${user.name} (${user.unitNumber ?? 'unassigned'}) submitted “${doc.title}”.`,
+          date,
+        },
+      ],
+    })
+  } catch (error) {
+    console.error('Failed to create maintenance notifications', error)
+  }
+
+  try {
+    if (user.email) {
+      await sendEmail({
+        to: user.email,
+        subject: 'Maintenance request submitted',
+        html: `<p>Your maintenance request <strong>${escapeHtml(doc.title)}</strong> was sent to the management team.</p><p>We’ll notify you when its status changes.</p>`,
+      })
+    }
+  } catch (error) {
+    console.error('Failed to email tenant about maintenance request', error)
+  }
 
   return NextResponse.json({ success: true, id: doc.id })
 })

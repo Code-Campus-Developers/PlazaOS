@@ -12,8 +12,8 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
       prisma.unit.count(),
       prisma.unit.count({ where: { status: 'occupied' } }),
       prisma.unit.count({ where: { status: 'vacant' } }),
-      prisma.user.count({ where: { role: 'tenant' } }),
-      prisma.user.count({ where: { role: 'tenant', status: 'active' } }),
+      prisma.user.count({ where: { role: 'tenant', archivedAt: null } }),
+      prisma.user.count({ where: { role: 'tenant', status: 'active', archivedAt: null } }),
       prisma.rentCharge.findMany({
         where: { status: 'overdue', period: { contains: ' to ' } },
         select: { tenantId: true, period: true },

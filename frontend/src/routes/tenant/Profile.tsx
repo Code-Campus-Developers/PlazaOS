@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { ChevronDown, KeyRound } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Button, Card, Input, Text } from '../../components'
 import { useChangePassword } from '../../hooks/useChangePassword'
@@ -67,7 +68,7 @@ export function Profile() {
         <Text variant="h1" className="border-l-4 border-app-gold pl-4">Profile</Text>
       </div>
 
-      <Card className="max-w-4xl">
+      <Card className="max-w-lg">
         {isLoading ? (
           <Text variant="body">Loading your profile…</Text>
         ) : isError ? (
@@ -77,7 +78,8 @@ export function Profile() {
           </div>
         ) : (
           <>
-            <div className="mb-6 flex flex-wrap items-center gap-4 border-b border-app-ink/10 pb-5">
+            <h2 className="mb-4 text-xl font-semibold text-app-ink">Profile Information</h2>
+            <div className="mb-4 flex flex-col items-center border-b border-app-ink/10 pb-4 text-center">
               <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-app-ink bg-app-gold text-lg font-bold text-app-ink">
                 {profile?.profileImageUrl ? (
                   <img src={profile.profileImageUrl} alt="Profile" className="h-full w-full object-cover" />
@@ -85,9 +87,7 @@ export function Profile() {
                   profile?.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
                 )}
               </div>
-              <div className="min-w-0 flex-1">
-                <Text variant="h3">{profile?.name}</Text>
-                <Text variant="bodySmall" className="mt-1 text-slate-500">{profile?.email}</Text>
+              <div className="min-w-0">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -95,16 +95,16 @@ export function Profile() {
                   className="sr-only"
                   onChange={onPhotoSelected}
                 />
-                <div className="mt-3 flex flex-wrap items-center gap-3">
+                <div className="mt-2 flex flex-col items-center gap-1">
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="ghost"
+                    loading={uploadAvatar.isPending}
                     disabled={uploadAvatar.isPending}
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    {uploadAvatar.isPending ? 'Uploading…' : 'Change profile photo'}
+                    {uploadAvatar.isPending ? 'Uploading…' : 'Click to change photo'}
                   </Button>
-                  <Text variant="caption" className="text-slate-500">JPEG, PNG, or WebP · 5MB max</Text>
                 </div>
                 {uploadAvatar.isError ? (
                   <Text variant="bodySmall" className="mt-2 text-danger">
@@ -115,7 +115,7 @@ export function Profile() {
             </div>
 
             {profile?.role === 'tenant' ? (
-              <div className="mb-6 grid grid-cols-1 gap-2 rounded-md bg-slate-50 p-4 sm:grid-cols-2">
+              <div className="mb-4 grid grid-cols-1 gap-2 rounded-md bg-slate-50 p-3 sm:grid-cols-2">
                 <div>
                   <Text variant="caption" className="text-slate-500">Assigned unit</Text>
                   <Text variant="body">{profile.unit ?? '—'}</Text>
@@ -124,25 +124,33 @@ export function Profile() {
                   <Text variant="caption" className="text-slate-500">Lease</Text>
                   <Text variant="body">{profile.leaseStart ?? '—'} to {profile.leaseEnd ?? '—'}</Text>
                 </div>
+                <div>
+                  <Text variant="caption" className="text-slate-500">Billing frequency</Text>
+                  <Text variant="body">{profile.billingFrequency === 'quarterly' ? 'Quarterly' : 'Annual'}</Text>
+                </div>
               </div>
             ) : null}
 
-            <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
-            <Input label="Name" {...register('name', { required: true })} disabled={formState.isSubmitting} />
+            <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-3">
+            <Input label="Full Name" {...register('name', { required: true })} disabled={formState.isSubmitting} />
+            <Input label="Email" value={profile?.email ?? ''} disabled helperText="Email can only be changed by an admin." />
             <Input label="Phone" {...register('phone')} disabled={formState.isSubmitting} />
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2">
               {update.error ? (
                 <Text variant="bodySmall" className="text-danger">Unable to save profile. Please try again.</Text>
               ) : update.isSuccess ? (
                 <Text variant="bodySmall" className="text-success">Profile updated.</Text>
               ) : null}
-              <Button type="submit" disabled={formState.isSubmitting || update.isPending}>
-                {update.isPending ? 'Saving…' : 'Save'}
+              <Button type="submit" loading={formState.isSubmitting || update.isPending} className="w-full">
+                {update.isPending ? 'Saving…' : 'Save Changes'}
               </Button>
             </div>
             </form>
-            <div className="mt-8 border-t-2 border-app-ink/15 pt-6">
-            <Text variant="h3">Change password</Text>
+            <details className="group mt-4 border-t border-app-ink/15 pt-3">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-app-ink">
+              <span className="flex items-center gap-2"><KeyRound size={18} aria-hidden="true" />Change Password</span>
+              <ChevronDown size={18} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+            </summary>
             <Text variant="bodySmall" className="mt-1 text-slate-500">Use at least {MIN_PASSWORD_LENGTH} characters with uppercase, lowercase, a number, and a symbol.</Text>
             <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)} className="mt-4 flex flex-col gap-4">
                <Input
@@ -244,12 +252,12 @@ export function Profile() {
               {changePassword.isError ? <Text variant="bodySmall" className="text-danger">Unable to change password. Please try again.</Text> : null}
               {changePassword.isSuccess ? <Text variant="bodySmall" className="text-success">Password changed.</Text> : null}
               <div className="flex justify-end">
-                <Button type="submit" disabled={changePassword.isPending}>
+                 <Button type="submit" loading={changePassword.isPending}>
                   {changePassword.isPending ? 'Changing password…' : 'Change password'}
                 </Button>
               </div>
             </form>
-            </div>
+            </details>
           </>
         )}
       </Card>

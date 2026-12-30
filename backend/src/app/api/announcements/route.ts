@@ -84,15 +84,32 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     },
   })
 
+  let recipients: { id: string; email: string }[] = []
   try {
-    const recipients = await prisma.user.findMany({
+    recipients = await prisma.user.findMany({
       where: {
         role: 'tenant',
         status: 'active',
         ...(parsed.data.audience === 'selected' ? { id: { in: audienceTenantIds } } : {}),
       },
-      select: { email: true },
+      select: { id: true, email: true },
     })
+    if (recipients.length) {
+      await prisma.notification.createMany({
+        data: recipients.map(({ id }) => ({
+          audience: 'tenant',
+          recipientId: id,
+          type: 'announcement',
+          title: `New announcement: ${parsed.data.title}`,
+          body: parsed.data.body,
+          date: new Date().toISOString().slice(0, 10),
+        })),
+      })
+    }
+  } catch (error) {
+    console.error('Failed to notify tenants about announcement', error)
+  }
+  try {
     const body = escapeHtml(parsed.data.body).replace(/\r?\n/g, '<br>')
     await Promise.all(recipients.map(({ email }) => sendEmail({
       to: email,

@@ -35,6 +35,7 @@ export function TenantNew() {
   const [leaseStart, setLeaseStart] = useState(() => new Date().toISOString().slice(0, 10))
   const [leaseEnd, setLeaseEnd] = useState('')
   const [monthlyRent, setMonthlyRent] = useState('')
+  const [billingFrequency, setBillingFrequency] = useState<'annual' | 'quarterly'>('annual')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [created, setCreated] = useState<CreatedTenant | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -93,6 +94,7 @@ export function TenantNew() {
         leaseStart,
         leaseEnd,
         monthlyRent: Number(monthlyRent),
+        billingFrequency,
       })
       queryClient.setQueryData(['admin-tenant', result.tenant.id], result.tenant)
       await Promise.all([
@@ -192,8 +194,17 @@ export function TenantNew() {
             helperText="Yearly amount, auto-filled from the selected unit — editable."
             required
           />
+          <Select
+            label="Billing frequency"
+            value={billingFrequency}
+            onChange={(event) => setBillingFrequency(event.target.value as 'annual' | 'quarterly')}
+            options={[
+              { value: 'annual', label: 'Annual — one rent charge per lease year' },
+              { value: 'quarterly', label: 'Quarterly — four rent charges per lease year' },
+            ]}
+          />
           {submitError ? <Text variant="bodySmall" className="text-danger">{submitError}</Text> : null}
-          <Button type="submit" disabled={isSubmitting || !unitsLoaded || Boolean(unitsLoadError) || !selectedUnitId} className="w-full">
+          <Button type="submit" loading={isSubmitting} disabled={!unitsLoaded || Boolean(unitsLoadError) || !selectedUnitId} className="w-full">
             {isSubmitting ? 'Creating…' : 'Create tenant'}
           </Button>
         </form>

@@ -27,6 +27,7 @@ export function PaymentNew() {
   const [tenantId, setTenantId] = useState('')
   const [rentCharges, setRentCharges] = useState<RentCharge[]>([])
   const [rentChargeId, setRentChargeId] = useState('')
+  const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [note, setNote] = useState('')
@@ -71,7 +72,10 @@ export function PaymentNew() {
       .then((charges) => {
         if (cancelled) return
         setRentCharges(charges)
-        if (charges[0]) setRentChargeId(charges[0].id)
+        if (charges[0]) {
+          setRentChargeId(charges[0].id)
+          setAmount(String(charges[0].balance))
+        }
       })
       .catch((error) => {
         if (cancelled) return
@@ -98,7 +102,7 @@ export function PaymentNew() {
         tenantName: selectedTenant.name,
         unitNumber: selectedTenant.unitNumber,
         rentChargeId: selectedCharge.id,
-        amount: selectedCharge.amount,
+        amount: Number(amount),
         date,
         method,
         note: note || undefined,
@@ -122,7 +126,7 @@ export function PaymentNew() {
   return (
     <div>
       <BackLink to="/admin/payments" label="Back to payments" />
-      <PageHeader title="Record annual rent payment" description="Record yearly rent already received from the tenant." />
+      <PageHeader title="Record offline rent payment" description="Record cash, transfer, or cheque payments already received." />
       <Card className="max-w-lg">
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Select
@@ -136,13 +140,17 @@ export function PaymentNew() {
           {chargesError ? <Text variant="bodySmall" className="text-danger">{chargesError}</Text> : null}
           {rentCharges.length > 0 ? (
             <Select
-              label="Annual rent year"
+              label="Rent period"
               helperText="Choose the lease year covered by this payment."
               value={rentChargeId}
-              onChange={(event) => setRentChargeId(event.target.value)}
+              onChange={(event) => {
+                const nextCharge = rentCharges.find((charge) => charge.id === event.target.value)
+                setRentChargeId(event.target.value)
+                setAmount(String(nextCharge?.balance ?? ''))
+              }}
               options={rentCharges.map((charge) => ({
                 value: charge.id,
-                label: `${charge.period} — ${formatNaira(charge.amount)}`,
+                label: `${charge.period} — remaining ${formatNaira(charge.balance)}`,
               }))}
               required
             />
@@ -151,6 +159,19 @@ export function PaymentNew() {
               This tenant has no outstanding annual rent payment.
             </Text>
           )}
+          {selectedCharge ? (
+            <Input
+              label="Amount received"
+              type="number"
+              min="0.01"
+              max={selectedCharge.balance}
+              step="0.01"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+              helperText={`Remaining balance: ${formatNaira(selectedCharge.balance)}`}
+              required
+            />
+          ) : null}
           <Select
             label="Payment method"
             value={method}
@@ -161,7 +182,7 @@ export function PaymentNew() {
           <Input label="Date" type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
           <Textarea label="Note" placeholder="Optional context, e.g. paid in person at the office" value={note} onChange={(event) => setNote(event.target.value)} />
           {submitError ? <Text variant="bodySmall" className="text-danger">{submitError}</Text> : null}
-          <Button type="submit" disabled={isSubmitting || !selectedCharge} className="w-full">
+          <Button type="submit" loading={isSubmitting} disabled={!selectedCharge || Number(amount) <= 0 || Number(amount) > (selectedCharge?.balance ?? 0)} className="w-full">
             {isSubmitting ? 'Saving…' : 'Record payment'}
           </Button>
         </form>

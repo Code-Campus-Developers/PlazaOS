@@ -120,11 +120,9 @@ export function RemindersList() {
       if (status !== 'all' && status !== 'cancelled' && data.length === 1 && page > 1) {
         goToPage(page - 1)
       }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'reminders'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'calendar'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-dashboard-calendar'] }),
-      ])
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'reminders'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'calendar'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-calendar'] })
     } catch {
       setCancelError(true)
     } finally {
@@ -159,6 +157,7 @@ export function RemindersList() {
             type="button"
             size="sm"
             variant="destructive"
+            loading={cancellingId === reminder.id}
             onClick={() => handleCancel(reminder)}
             disabled={cancellingId !== null}
           >

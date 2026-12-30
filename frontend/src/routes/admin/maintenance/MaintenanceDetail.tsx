@@ -186,7 +186,7 @@ export function MaintenanceDetail() {
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge variant={statusVariant[currentRequest.status]} label={statusLabel[currentRequest.status]} />
             {currentRequest.status === 'open' ? (
-              <Button type="button" variant="destructive" onClick={handleDelete} disabled={isDeleting || isSaving}>
+              <Button type="button" variant="destructive" onClick={handleDelete} loading={isDeleting} disabled={isSaving}>
                 {isDeleting ? 'Deleting…' : 'Delete open request'}
               </Button>
             ) : null}
@@ -262,7 +262,7 @@ export function MaintenanceDetail() {
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
           />
-          <Button onClick={handleSave} disabled={isSaving || !hasChanges}>
+          <Button onClick={handleSave} loading={isSaving} disabled={!hasChanges}>
             {isSaving ? 'Saving…' : 'Save changes'}
           </Button>
           {saveError ? <p role="alert" className="text-[13px] text-danger">Unable to save request changes. Please try again.</p> : null}

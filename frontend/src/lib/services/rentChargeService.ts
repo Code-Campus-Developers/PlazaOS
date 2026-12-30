@@ -6,6 +6,8 @@ export interface RentCharge {
   id: string
   period: string
   amount: number
+  amountPaid: number
+  balance: number
   dueDate: string
   status: RentChargeStatus
 }
@@ -15,7 +17,9 @@ export function getRentChargeSummary(charges: RentCharge[]): { nextDue?: RentCha
   const nextDue = unpaid.slice().sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0]
   return {
     nextDue,
-    balance: unpaid.reduce((sum, charge) => sum + charge.amount, 0),
+    balance: unpaid
+      .filter((charge) => charge.status === 'due' || charge.status === 'overdue')
+      .reduce((sum, charge) => sum + charge.balance, 0),
   }
 }
 

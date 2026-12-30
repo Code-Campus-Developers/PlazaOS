@@ -102,11 +102,14 @@ export function UnitsList() {
     try {
       await deleteUnit(unit.id)
       if (data.length === 1 && page > 1) goToPage(page - 1)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'units'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-page', 'unit-floors'] }),
-        queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] }),
-      ])
+      queryClient.setQueriesData<GetUnitsResult>({ queryKey: ['admin-page', 'units'] }, (current) =>
+        current && current.data.some((item) => item.id === unit.id)
+          ? { ...current, data: current.data.filter((item) => item.id !== unit.id), total: Math.max(0, current.total - 1) }
+          : current,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'units'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-page', 'unit-floors'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] })
     } catch {
       setDeleteError(true)
     } finally {
@@ -145,6 +148,7 @@ export function UnitsList() {
           type="button"
           size="sm"
           variant="destructive"
+          loading={deletingId === unit.id}
           disabled={deletingId !== null || unit.status !== 'vacant' || Boolean(unit.tenantId)}
           title={unit.status !== 'vacant' || unit.tenantId ? 'Only vacant, unassigned units can be deleted' : 'Delete unit'}
           onClick={() => handleDelete(unit)}
